@@ -110,6 +110,7 @@ public static partial class OfflineMonoFixture
         const BindingFlags statics = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
         var game = Assembly.Load("Assembly-CSharp");
         var unity = Assembly.Load("UnityEngine.CoreModule");
+        CheckShutterPhaseRewind(mod, game, unity);
         CheckAutomaticCheckpointGates(mod);
         CheckBrewingCompatibility(mod, game);
         var toolboxPath = Environment.GetEnvironmentVariable("SHIFT_TOOLBOX_TEST_DLL");

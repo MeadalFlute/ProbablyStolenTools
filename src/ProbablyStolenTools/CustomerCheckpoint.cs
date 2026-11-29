@@ -125,6 +125,7 @@ namespace ProbablyStolenTools
             internal bool IsDayStart;
             internal bool IsReturn;
             internal int StoreState;
+            internal int? SettledShutterLock;
             internal string ExpiredReason;
             internal int Day, Cash, Scene;
             internal IntPtr Store, Client;
@@ -593,6 +594,17 @@ namespace ProbablyStolenTools
         }
 
         private static float _lastManualAt;
+
+        private static int? CaptureSettledShutterLock(PlayerStore store)
+        {
+            var dialog = DialogUIManager.Instance;
+            bool settled = !_closeArmed
+                && (store.storeState != PlayerStore.StoreState.CLOSED || PendingCallbacks.Count == 0)
+                && dialog != null && dialog.currentDialog == null && dialog.isConversationActiveFlag == 0
+                && !dialog.isWaitingForManualAdvance && ShopPhaseVisual.IsSettled();
+            return CheckpointShutterLock.SettledCount(store, settled);
+        }
+
         internal static void TryCapture()
         {
             if (!_armed || !AutoCapture || Restoring || Rewind.Restoring || Boundary.Attempted || _faulted) return;
@@ -816,6 +828,7 @@ namespace ProbablyStolenTools
                     IsDayStart = dayStart,
                     IsReturn = returned,
                     StoreState = (int)store.storeState,
+                    SettledShutterLock = CaptureSettledShutterLock(store),
                     Day = Boundary.Day, Scene = Boundary.Scene, Store = Boundary.Store, Client = Boundary.Client,
                     Cash = store.GetCash(), At = DateTime.Now, Random = RNG.random
                 };
@@ -1244,6 +1257,10 @@ namespace ProbablyStolenTools
                     if (phaseDialog.isWaitingForManualAdvance) phaseBlockers.Add("等待手动继续对话");
                 }
                 if (!ShopPhaseVisual.IsSettled()) phaseBlockers.Add("开关门动画未结束");
+                if (!CheckpointShutterLock.SettledCount(store, settled: true).HasValue)
+                    phaseBlockers.Add(InspectionLocale.Text("当前卷帘门仍有临时锁", "The shutter is still temporarily locked"));
+                if (!target.SettledShutterLock.HasValue)
+                    phaseBlockers.Add(InspectionLocale.Text("目标节点的卷帘门尚未稳定", "The shutter had not settled at this checkpoint"));
                 if (phaseBlockers.Count != 0)
                 {
                     string phaseDetail = string.Join("、", phaseBlockers);
@@ -1401,6 +1418,15 @@ namespace ProbablyStolenTools
                 else
 #endif
                     target.Graph.Restore();
+                if (changingPhase)
+                {
+                    phase = "shutter-lock";
+                    int previousLock = store.lockShutterButtonFlag;
+                    int restoredLock = target.SettledShutterLock.Value;
+                    CheckpointShutterLock.Restore(store, restoredLock);
+                    if (previousLock != restoredLock)
+                        EventLog.Write($"[Shutter] checkpoint id={target.Id} state={store.storeState} phase lock {previousLock}->{restoredLock}");
+                }
                 RNG.random = target.Random;
                 tWrite = timing.ElapsedMilliseconds;
                 phase = "native-refresh";

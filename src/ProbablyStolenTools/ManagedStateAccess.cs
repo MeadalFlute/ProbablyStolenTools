@@ -149,7 +149,7 @@ namespace ProbablyStolenTools
             return BlockCapture(target, slots);
         }
 
-        // 纯运行时锁/转场计数：只由游戏自己维护，快照既不该保存也不该恢复。
+        // 运行时锁不进通用图；卷帘门的稳定阶段锁由跨阶段恢复单独处理。
         private static readonly HashSet<string> TransientLocks = new(StringComparer.Ordinal)
         {
             "PlayerStore.lockShutterButtonFlag",

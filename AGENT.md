@@ -1,5 +1,14 @@
 # Probably Stolen Tools — 交接文档
 
+## 当前工作区（2026-11-29）
+
+以 `D:\Program\GameProject\ProbablyStolen\ProbablyStolenMod` 为 QuickSL 仓库根目录。Git、构建和测试从本目录运行；开发线是 `main` 的 QuickSL 拆分线（本地 1.0.1，起自 1.0.0），`Full` 保留 0.9.10 完整版。下文较早的部署、候选、路径和验收数字仅作历史记录。
+
+- `../ShiftToolbox/` 是独立 Shift 工具箱仓库；QuickSL 不依赖它来构建，联调时给 `scripts/Test-SplitMono.ps1` 显式传 `-ToolboxDll`。`../ProbablyStolenMod-beta-generic/` 是旧 beta 通用线的独立仓库；本仓库的 beta 与通用 manifest 在 `release/beta/`、`release/universal/`。`../ProbablyStolenWorkshopUploader/` 与 `../ProbablyStolenSmartArrange/` 是其他项目。
+- 对外或跨项目交流材料（审查、回执、交接）放在 `D:\Program\GameProject\ProbablyStolen\Signboard`（`../Signboard/`）；已提交的历史研究仍从 `research/` 查找。此仓库生成物进 `out/`，布局生成器和部署脚本分别在本仓库 `tools/`、`scripts/`；共享的旧产物和 SteamCMD 分别在 `../out/`、`../tools/`。
+- 本机游戏目录由 `src/ProbablyStolenTools/local.props` 指定，当前为 `E:\SteamLibrary\steamapps\common\Probably Stolen`；11 月 29 日闭店问题会话实际运行 **0.46D**。游戏日志在 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`：同次会话先配对 `PSTools.log`、`Player.log` 与 `GameLog_*.txt`；工坊订阅副本与 `Mods/ProbablyStolenTools/` 本地副本需分别核对。
+- 1.0.1 已部署到本机开发 Mods 目录，主 DLL `56F3688F…`，双版本 helper `051D390E…`；备份与结果见 `out/full-release-deploy-20261129-001849/deployment.json`。闭店回溯修复及代码审查见 `../Signboard/2026-11-29-quicksl-shutter-rewind.md`。0.46D 离线失败/通过对照已完成，实际游戏按钮仍待复测。
+
 > **2026-11-27 1.0.0 拆分线（当前源码，`main`）**：从 0.9.9 拆出的 QuickSL，只保留实时回溯/快照，
 > 回溯外的业务全部迁到独立仓库 `ShiftToolbox`（`shift.toolbox`）。已移植已发布 0.9.10 的 F9
 > 热修复（灯牌可选 API 一次性延迟探测、可选兼容异常不再永久禁键）与无父节点视图判定修复，
@@ -7,7 +16,7 @@
 > 完整版停在 0.9.10，保留为分支 `Full`（含工坊 0.9.9-h2 提交记录）；拆分线自 1.0.0 起，
 > 规则：工坊推送后中间位+1、小版本归零，本地每轮小版本+1，GitHub release 与工坊推送同步发布，
 > 便于玩家回退。统一交接与哈希：`research/2026-11-27-split-window-settings-handoff.md`。
-> 本机 beta 1.0.0.16；通用包 helper 为双版本合并表，勿用单 beta 表覆盖。
+> 兼容目标为 0.46D 与 beta 1.0.0.16；通用包 helper 为双版本合并表，勿用单版本表覆盖。
 
 > 2026-11-27 10:39 **1.0.0 GitHub 预发布**：`main` 由 `aee6915` 快进到 `90f0fe9`（拆分提交
 > `2d40284` + 版本提交 `90f0fe9`），新分支 `Full`=`aee6915` 保存完整版 0.9.10；标签 `v1.0.0`
@@ -18,12 +27,13 @@
 
 > 2026-11-27 11:25 **AGPL-3.0 许可**：`LICENSE` 与中英 README 许可节已入库，GitHub 识别为
 > `AGPL-3.0`。作者立场：允许自由使用与二改，反对盗用成果做闭源盈利；对真正贡献社区的
-> 商业化不反对（AGPL 允许收费，但衍生版必须同许可开源）。已知缺口：`v1.0.0` 的 zip 资产
-> 不含 LICENSE，**下一版打包必须把 LICENSE 放进 zip**，暂不回填已发布资产。
+> 商业化不反对（AGPL 允许收费，但衍生版必须同许可开源）。`v1.0.0` 的 zip 资产漏了 LICENSE；
+> 自 1.0.1 起 `scripts/Package-FullRelease.ps1` 会把 `LICENSE` 追加到压缩包根目录并在
+> `provenance.json` 记 `License` 段，Mod 目录仍保持四个可加载文件，已发布资产不回填。
 
 > **2026-11-26 功能拆分开发候选，覆盖下方旧版功能归属说明。** 当前工作区基于已发布
 > 0.9.9（HEAD `5726538`），尚未正式升版/推送。回溯外的全部业务已迁至独立仓库
-> `D:\Program\GameProject\ShiftToolbox`（`shift.toolbox` / 0.0.1 / 米德）。QuickSL 保留旧
+> `../ShiftToolbox/`（当时为 `shift.toolbox` / 0.0.1 / 米德）。QuickSL 保留旧
 > ID、DLL、配置、安装目录和静态表；不引用工具箱，工具箱也不引用 QuickSL/helper。
 > 单装可运行，双装通过 `IServiceProvider` 协议共享面板。`ToolboxBridge.cs` 为唯一协作入口；
 > 回溯前清理工具箱临时状态，读档/回溯和改键期间有跨 Mod 门控。小型 UI/日志/语言辅助源码
@@ -86,12 +96,12 @@
 > 均出现 `CAPTURE … client=手动` 与 `RESTORE OK … diff=0`；`PSTools_errors.log` 自 23:49
 > 起无新增。该日志来自本机玩家实测，不得表述为完整 Unity 验收或工坊线上可见性证明。
 
-> 适用源码：正式版 **0.9.9**（2026-11-26）。平台为游戏自带 **Mono / IMod / Harmony**；MelonLoader / IL2CPP 路径已弃用，`#if !MONO` 分支只保证能编译，不再维护。
+> 历史基线：正式版 **0.9.9**（2026-11-26）。现行平台为游戏自带 **Mono / IMod / Harmony**；MelonLoader / IL2CPP 路径已弃用，`#if !MONO` 分支只保证能编译，不再维护。
 > 旧版本文档（0.2.1–0.6.0、Demo、早期性能优化过程）归档在 `research/archive/AGENT-0.6.0-history.md`，**不要**按它描述的环境或版本操作。
 
 > 2026-11-23 兼容候选：本机 beta 已更新至 **1.0.0.16 / VERSION 100-Rev16**，游戏 MVID `d927a6e4-ae7a-4e65-a5e2-9f9624c131f3`；beta/universal manifest 已随之更新。下文 11-16 的 1.0.0.14、已部署哈希与规模是历史记录，不是本轮验收。当前新版单表 2915 类型/8235 字段/670208 bytes。可选 Mod 检测使用两版均有的公开 `ModLoader.Mods` 只读表，不调用旧正式版不存在的 `ModHelper.IsModRunning`，不引用第三方 DLL，也不新增权限/前置依赖。酿酒扩展 1.4.4 避免标注/改名/快速反应干预；领地与革命 1.1.18 暂时仅文件读档安全共存，启用时明确禁止内存建点/恢复并强制完整原生菜单载入，不能宣称完成完整实体回溯。维护范围/后续接入要求见 `research/2026-11-23-optional-mod-compatibility.md`。
 
-本文只写当前仍成立的事实。实现细节以源码为准，阶段记录与实验数据看 `research/`。
+实现细节以现行源码为准。阶段记录与实验数据见 `research/`；较早条目中的「当前」均指记录当时。
 
 2026-11-26 19:52 **0.9.9 发布**（当前正式源码，覆盖下方全部候选与 0.9.8 记录）：玩家验收本批（智能挤出、灯牌适配、强制详情提示、水培预测、营养液改名、平板置顶标记、试剂 `*` 与完整详情、自动搅拌优化、8 秒九节公告）后按惯例升版推送。版本 0.9.9 同步三份 manifest、`Plugin.Version` 与 `MelonInfo`；480 参考、22 可选兼容、原版与真实灯牌+VBE Mono 夹具（各 29 PASS，含 408 组确定品质分配与原生一致）、105 挂点/76 字段/仅 `files` 扫描均通过，HardFlags/Error 空。打包 `out/quicksl-0.9.9-universal`（ZIP `3CCEF4BD…` 605445 bytes、主 DLL `DF901AB7…`、双 profile helper `6129A2D3…`/808448 bytes、通用包额外布局来源 `CBB8F36A…`/683008 bytes、打包提交 `5b49ced`）；部署 `out/full-release-deploy-20261126-195207/deployment.json`（95 个存档目录文件不变、设置未导入、未启动游戏、`InGameValidated=false`）。推送 `main` `817af11..5b49ced`。工坊材料 `out/workshop_changes_0.9.9_zh.bbcode`、`out/workshop_changes_0.9.9_en.bbcode`、`out/workshop_description_0.9.9_zh.bbcode`、`out/workshop_description_0.9.9_en.bbcode`；公告只列相对 0.9.8 的新增与可见变化，开发期间的修复/调整不对外记录。命名维持 **快速SL / QuickSL**（工坊中英标题分别本地化），拆分只在公告预告、本次未实施。r4 横幅可见性与本批新 UI 的实机表现仍以玩家验收为准。
 
@@ -179,11 +189,11 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 # 部署（必须先关闭游戏）
 .\scripts\Deploy-FullRelease.ps1
 
-# 当前本机为游戏 beta 1.0.0.16；单版本验证
+# 切到 beta 1.0.0.16 时，用该游戏目录做单版本验证
 .\scripts\Test-StaticLayouts.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml
 .\scripts\Deploy-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml
 
-# 通用包：干净源码构建当前 beta 表，再合并另一版原始 helper
+# 通用包：干净源码构建当前安装的表，再合并另一版原始 helper
 .\scripts\Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/universal/manifest.xml `
   -AdditionalLayoutPaths "<稳定版原始helper>" -OutputRoot "<新输出目录>"
 .\scripts\Deploy-FullRelease.ps1 -GameDir "<游戏目录>" -PackageDirectory "<输出目录>\ProbablyStolenTools"
@@ -201,12 +211,12 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 
 玩家静态表工具的独立分发流程：运行 `scripts/Publish-StaticLayoutTool.ps1`，取得 `out/static-layout-tool-日期/ProbablyStolenTools-StaticLayoutGenerator-win-x64.zip`。在 GitHub 单独上传附件，不能把工具 exe/Mono.Cecil 放进 Mod 的 Assemblies 或 Mods。玩家完整用法见 `tools/StaticSnapshotLayouts/PLAYER-README.md` 与 README；先退出游戏，执行 `Generate-StaticLayouts.ps1 -GameDir "<游戏目录>"`，默认只生成。`-Install` 只支持默认 `Mods/ProbablyStolenTools` 安装，会把旧 helper 备份到工具 generated 目录，再只替换 helper。该工具不能自动适配任意第三方类型或修复游戏 API 变化，不代表新版本已验收。工具附件已打包测试，但**尚未上传 GitHub Release**，不要声称已可从 Release 下载。推送使用用户临时 token，不写入文件、日志或命令历史。
 
-- 唯一真源：`release/manifest.xml` 的 `<ModVersion>`；`Plugin.Version` 必须同时改。
-- 规则：**大版本、中间版本手动决定；小版本每次 `git push` 前 +1**。当前 **0.9.9**。
-- 纯文档提交不单独升版；推送前重新构建 → 两组测试 → 部署 → 正常 `push`（不 force）。
+- 唯一真源：`release/manifest.xml` 的 `<ModVersion>`；同步 `Plugin.Version` 与另外两份 manifest，`MelonInfo` 引用 `Plugin.Version`。
+- 每轮实际改动 Mod 后，末位加 1，再构建、运行适用测试并部署到本机；在 `../Signboard/` 准备代码审查说明，记录复现、改动边界、验证结果、部署哈希及实机待验项。纯文档整理、复核与重跑测试不单独升版。
+- 本机部署与正式发布分别记录；发工坊时升中间位、末位归零，并同步 GitHub Release。推送前重新构建、测试、部署并正常 `push`（不 force）。
 - 推送使用用户临时 token，不写入文件、日志或命令历史。
 - `release/manifest.xml` 只声明稳定游戏 0.46D；`release/beta/manifest.xml` 只声明 beta 1.0.0.16；`release/universal/manifest.xml` 声明两版。三个 ModVersion 必须与 Plugin.Version 一起更新。不能仅改 manifest 宣称新版本兼容。
-- 用干净源码执行 `scripts/Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml` 构建 beta 包。通用包改用 universal manifest 并传 `-AdditionalLayoutPaths "<另一版原始helper>"`；离线合并和逐版本等价验证后，扫描实际合并产物。每包仍仅主 DLL、一个 helper、manifest、preview；正式包和工具包均拒绝 dirty 源码，保留源码提交/哈希/包体记录。`Deploy-FullRelease.ps1 -GameDir ... -PackageDirectory "<包目录>"` 验证当前分支 profile/扫描后部署。不能以 beta 通过代替两版实机验收。
+- 用干净源码执行 `scripts/Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml` 构建 beta 包。通用包改用 universal manifest 并传 `-AdditionalLayoutPaths "<另一版原始helper>"`；离线合并和逐版本等价验证后，扫描实际合并产物。每包 Mod 目录仍仅主 DLL、一个 helper、manifest、preview（`Deploy-FullRelease.ps1` 按恰好四个文件校验），压缩包根目录另附 `LICENSE`；正式包和工具包均拒绝 dirty 源码，保留源码提交/哈希/包体记录。`Deploy-FullRelease.ps1 -GameDir ... -PackageDirectory "<包目录>"` 验证当前分支 profile/扫描后部署。不能以 beta 通过代替两版实机验收。
 
 ---
 
@@ -289,6 +299,7 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 - 未进入 F6 选择时，导航主键（默认 ↑/↓）也可直接进入选择并向对应方向移动一格；W/S 备用键仍仅在选择中生效，不抢占普通操作，文本输入时不启动选择。文件节点原位更新也会递增版本并取消旧选择。
 - 真正离店后返店会等待对话、转场、回调、拖拽、开关门等连续稳定 0.5 秒，再建立独立“返店”内存节点，占当天常规名额；初始到店/重复返店回调不建重复点，不替换晨间锚点/自动闭店点，也不消费当前顾客自动捕获边界。
 - 返店要求位置为 IN_STORE；CLOSED 状态允许原版整晚保留的卷帘门锁（不修改该锁），OPEN/MORNING 仍要求解锁。RETURN SHOP 记录真实返店；RETURN WAIT 每五秒检查、仅阻塞状态变化才记录。
+- 跨阶段或日期的内存恢复单独还原稳定卷帘门锁：OPEN/MORNING 为 0，CLOSED 可为 0（如文件载入）或 1（原生闭店）；目标锁未稳定或当前锁仍属临时时拒绝跨阶段。一般快照图仍排除运行时门锁；同阶段同日恢复保持原有锁处理。
 - 文件层按 `(runID, slot, day)` 合并 MORNING：Mod 文件节点同日原位原子替换、清理旧重复后才做数量/容量 LRU；原版 `SaveFiles.TrimHistory` 前移除已验证的同日旧归档，保留当前旋转得到的最新档，避免同日重走挤掉其他日期。保持原版轮转、槽位写入、IO 重试和失败恢复；禁用回溯或原版清空历史时不拦截。未知/损坏/非晨间/异周目/异槽位/链接文件不参与按日去重。
 - 原版每日唯一包含活动槽位：正常载入后、成功 WriteSlotFile 后清理不晚于活动档的同日历史；SaveGame postfix 不作为成功依据（原版吞部分异常）。同日保存轮转时临时预留一份回滚副本名额，写盘成功才删除，避免当天重存先挤掉其他日期。比活动档更新的异常历史副本保留，绝不自动替换活动槽位。
 - 原版去重保护 PendingPoint.Path 及所有保留索引引用（含后置的无效索引项），只移除可验证重复；LoadGame/WriteSlotFile 回调也不得删除待恢复文件。载入日期/槽位/周目不匹配时立即取消 Pending/Settling/Busy 并释放临时文件选择，不再等 90 秒；磁盘恢复文件保留。

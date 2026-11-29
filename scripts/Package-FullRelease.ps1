@@ -63,6 +63,17 @@ $status = @(& git -C $workspace status --porcelain)
 if ($LASTEXITCODE -ne 0 -or $status.Count -gt 0) { throw 'Source changed during packaging.' }
 $zip = Join-Path $OutputRoot 'ProbablyStolenTools.zip'
 Compress-Archive -LiteralPath $package -DestinationPath $zip
+# AGPL-3.0 requires the license to travel with the binaries. It stays at the archive
+# root so the mod directory keeps exactly its four loadable files.
+$license = Join-Path $workspace 'LICENSE'
+if (!(Test-Path -LiteralPath $license)) { throw 'LICENSE is missing; a release package must carry it.' }
+$archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Update)
+try
+{
+    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+        $archive, $license, 'LICENSE', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+}
+finally { $archive.Dispose() }
 $files = @(Get-ChildItem -LiteralPath $package -File | ForEach-Object {
     [ordered]@{ Name = $_.Name; Bytes = $_.Length; SHA256 = (Get-FileHash -LiteralPath $_.FullName).Hash }
 })
@@ -76,6 +87,12 @@ $files = @(Get-ChildItem -LiteralPath $package -File | ForEach-Object {
         [ordered]@{ File = [IO.Path]::GetFileName($_); SHA256 = (Get-FileHash -LiteralPath $_).Hash }
     })
     Files = $files
+    License = [ordered]@{
+        Name = 'LICENSE'
+        Location = 'archive root'
+        Bytes = (Get-Item -LiteralPath $license).Length
+        SHA256 = (Get-FileHash -LiteralPath $license).Hash
+    }
     ZipBytes = (Get-Item -LiteralPath $zip).Length
     ZipSHA256 = (Get-FileHash -LiteralPath $zip).Hash
 } | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $OutputRoot 'provenance.json') -Encoding UTF8
