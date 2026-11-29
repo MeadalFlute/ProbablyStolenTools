@@ -7,7 +7,7 @@
 - `../ShiftToolbox/` 是独立 Shift 工具箱仓库；QuickSL 不依赖它来构建，联调时给 `scripts/Test-SplitMono.ps1` 显式传 `-ToolboxDll`。`../ProbablyStolenMod-beta-generic/` 是旧 beta 通用线的独立仓库；本仓库的 beta 与通用 manifest 在 `release/beta/`、`release/universal/`。`../ProbablyStolenWorkshopUploader/` 与 `../ProbablyStolenSmartArrange/` 是其他项目。
 - 对外或跨项目交流材料（审查、回执、交接）放在 `D:\Program\GameProject\ProbablyStolen\Signboard`（`../Signboard/`）；已提交的历史研究仍从 `research/` 查找。此仓库生成物进 `out/`，布局生成器和部署脚本分别在本仓库 `tools/`、`scripts/`；共享的旧产物和 SteamCMD 分别在 `../out/`、`../tools/`。
 - 本机游戏目录由 `src/ProbablyStolenTools/local.props` 指定，当前为 `E:\SteamLibrary\steamapps\common\Probably Stolen`；11 月 29 日闭店问题会话实际运行 **0.46D**。游戏日志在 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`：同次会话先配对 `PSTools.log`、`Player.log` 与 `GameLog_*.txt`；工坊订阅副本与 `Mods/ProbablyStolenTools/` 本地副本需分别核对。
-- 1.0.1 已部署到本机开发 Mods 目录，主 DLL `56F3688F…`，双版本 helper `051D390E…`；备份与结果见 `out/full-release-deploy-20261129-001849/deployment.json`。闭店回溯修复及代码审查见 `../Signboard/2026-11-29-quicksl-shutter-rewind.md`。0.46D 离线失败/通过对照已完成，实际游戏按钮仍待复测。
+- 1.0.1 已部署到本机开发 Mods 目录（干净包 `out\quicksl-1.0.1-universal`），主 DLL `A2391EDD…`，双版本 helper `051D390E…`；备份与结果见 `out/full-release-deploy-20261129-174412/deployment.json`（118 个存档目录文件不变、设置未导入、未启动游戏、`InGameValidated=false`）。闭店回溯修复及代码审查见 `../Signboard/2026-11-29-quicksl-shutter-rewind.md` 与 `…-review-ds.md`。0.46D 离线失败/通过对照已完成，反向（回到闭店节点）实机路径仍待复测；GitHub 推送与 Release 待玩家确认后执行。
 
 > **2026-11-27 1.0.0 拆分线（当前源码，`main`）**：从 0.9.9 拆出的 QuickSL，只保留实时回溯/快照，
 > 回溯外的业务全部迁到独立仓库 `ShiftToolbox`（`shift.toolbox`）。已移植已发布 0.9.10 的 F9
