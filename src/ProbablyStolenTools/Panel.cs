@@ -47,11 +47,15 @@ namespace ProbablyStolenTools
         private GameObject _tabs, _toolboxGo;
         private static bool _openToolboxRequested;
         internal static void OpenToolbox() { OpenOptions(); _openToolboxRequested = true; }
-        private readonly List<(RectTransform Rect, Toggle Toggle, ConfigEntry<bool> Config, string Keywords)> _settings = new();
+        private enum SettingGroup { Rewind, Diagnostics, Compatibility }
+        private readonly List<(RectTransform Rect, Toggle Toggle, ConfigEntry<bool> Config, string Keywords, SettingGroup Group)> _settings = new();
         private GameObject _settingsSearchBar;
         private TMP_InputField _settingsSearch;
         private string _settingsQuery = "";
         private TextMeshProUGUI _actionsHeading, _diagnosticsHeading, _noSettings;
+#if MONO
+        private TextMeshProUGUI _compatibilityHeading, _signboardHelp;
+#endif
         private static bool SearchFocused;
         private readonly List<(RectTransform Rect, TextMeshProUGUI Label, CustomUIElement Element,
             Plugin.HotkeyBinding Binding)> _keyRows = new();
@@ -140,6 +144,15 @@ namespace ProbablyStolenTools
         {
             try
             {
+                if (NightRunCompatibility.IsAway)
+                {
+                    if (CapturingKey) EndCapture(null);
+                    if (_dragging || _resizing) EndGesture();
+                    if (_panelGo != null && _panelGo.activeSelf) _panelGo.SetActive(false);
+                    if (_toast != null && _toast.activeSelf) _toast.SetActive(false);
+                    SearchFocused = false;
+                    return;
+                }
                 SearchFocused = _settingsSearch != null && _settingsSearch.gameObject.activeInHierarchy && _settingsSearch.isFocused;
                 bool inGame = IsInGame();
                 ToolboxBridge.Refresh();
@@ -364,7 +377,18 @@ namespace ProbablyStolenTools
             NewSetting("保留上一天节点", "Keep previous day checkpoints", Plugin.CfgKeepPreviousDay);
             NewSetting("整日回退使用内存", "Use memory for whole-day rewind", Plugin.CfgWholeDayMemory);
             NewSetting("整日回退需确认", "Confirm whole-day rewind", Plugin.CfgConfirmWholeDay);
-            NewSetting("详细诊断日志", "Verbose diagnostics", Plugin.CfgVerboseLog);
+            NewSetting("详细诊断日志", "Verbose diagnostics", Plugin.CfgVerboseLog, SettingGroup.Diagnostics);
+#if MONO
+            _compatibilityHeading = Text("compatibility-heading", _settingsContent, 13, new Color(.55f, .85f, 1f));
+            _compatibilityHeading.text = InspectionLocale.Text("兼容性", "Compatibility");
+            NewSetting("禁用灯牌兼容补丁", "Disable signboard compatibility patch",
+                Plugin.CfgDisableSignboardCompatibility, SettingGroup.Compatibility);
+            _signboardHelp = Text("signboard-compatibility-help", _settingsContent, 12, new Color(.65f, .75f, .8f));
+            _signboardHelp.enableWordWrapping = true;
+            _signboardHelp.text = InspectionLocale.Text(
+                "此补丁为旧版「更合理的灯牌」制作，更新后仍会尝试兼容。若遇到异常，请手动禁用，之后使用新建的节点或原版存档。",
+                "This patch was made for older versions of Proper Signboards and still tries to work after updates. If you run into a bug, disable it here and use a new checkpoint or a native save.");
+#endif
             _actionsHeading = Text("actions-heading", _settingsContent, 13, new Color(.55f, .85f, 1f));
             _actionsHeading.text = InspectionLocale.Text("存档操作", "Save Actions");
             _diagnosticsHeading = Text("diagnostics-heading", _settingsContent, 13, new Color(.55f, .85f, 1f));
@@ -465,7 +489,7 @@ namespace ProbablyStolenTools
 #if !MONO
         [HideFromIl2Cpp]
 #endif
-        private void NewSetting(string zh, string en, ConfigEntry<bool> config)
+        private void NewSetting(string zh, string en, ConfigEntry<bool> config, SettingGroup group = SettingGroup.Rewind)
         {
             Il2CppSystem.Action<bool> callback = new Action<bool>(value =>
             {
@@ -482,7 +506,7 @@ namespace ProbablyStolenTools
 #if MONO
             keywords += " " + config.Key;
 #endif
-            _settings.Add((element.Rect, element.toggle, config, keywords));
+            _settings.Add((element.Rect, element.toggle, config, keywords, group));
         }
 
         private void BuildSettingsSearch()
@@ -516,7 +540,7 @@ namespace ProbablyStolenTools
         {
             var columns = new PanelSettingsLayout(width, 0, 0);
             bool Match(params string[] text) => SettingsSearch.Matches(_settingsQuery, text);
-            var options = _settings.FindAll(s => s.Config != Plugin.CfgVerboseLog
+            var options = _settings.FindAll(s => s.Group == SettingGroup.Rewind
                 && Match(s.Keywords, "回溯 节点 Rewind Checkpoints"));
             var keys = _keyRows.FindAll(k => Match(k.Binding.Label, HotkeyEnglish(k.Binding), k.Binding.Id, "快捷键 Hotkeys"));
             string[] actionKeys = { "快速重载存档 Quick reload save", "重掷随机数 Reroll random" };
@@ -524,7 +548,7 @@ namespace ProbablyStolenTools
             for (int i = 0; i < _saveActions.Count; i++) anyActions |= Match(actionKeys[i], "存档操作 Save Actions");
             bool reset = Match("恢复默认快捷键 Reset hotkeys"), log = Match("查看日志 Open log", "诊断 Diagnostics");
             bool storage = Match("磁盘占用 检查点存储 Disk usage Checkpoint storage", "诊断 Diagnostics");
-            var diagnostics = _settings.FindAll(s => s.Config == Plugin.CfgVerboseLog && Match(s.Keywords, "诊断 Diagnostics"));
+            var diagnostics = _settings.FindAll(s => s.Group == SettingGroup.Diagnostics && Match(s.Keywords, "诊断 Diagnostics"));
             foreach (var setting in _settings) setting.Rect.gameObject.SetActive(false);
             float y = 4;
             int count = 0;
@@ -556,6 +580,14 @@ namespace ProbablyStolenTools
             foreach (var setting in diagnostics) Row(setting.Rect, true);
             Row(_openLog, log);
             Row(_storageUsage.rectTransform, storage, 68);
+#if MONO
+            var compatibility = _settings.FindAll(s => s.Group == SettingGroup.Compatibility
+                && Match(s.Keywords, "兼容性 更合理的灯牌 Proper Signboards Compatibility"));
+            Section(_compatibilityHeading, compatibility.Count > 0);
+            foreach (var setting in compatibility) Row(setting.Rect, true);
+            Row(_signboardHelp.rectTransform, compatibility.Count > 0, compatibility.Count == 0 ? 0
+                : _signboardHelp.GetPreferredValues(_signboardHelp.text, columns.RowWidth, 0).y + 6);
+#endif
             Row(_noSettings.rectTransform, count == 0);
             float height = y + 4;
             float offset = Math.Max(0, Math.Min(_settingsContent.anchoredPosition.y, Math.Max(0, height - viewportHeight)));

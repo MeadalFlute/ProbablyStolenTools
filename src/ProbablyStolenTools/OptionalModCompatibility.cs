@@ -82,15 +82,24 @@ namespace ProbablyStolenTools
         internal static bool IsRunning(string id)
         {
 #if MONO
+            return FindRunning(id) != null;
+#else
+            return false;
+#endif
+        }
+
+#if MONO
+        internal static LoadedMod FindRunning(string id)
+        {
             var mods = _mods ?? ModLoader.Mods;
             for (int i = 0; i < mods.Count; i++)
             {
                 var mod = mods[i];
-                if (mod.Manifest.ID == id && mod.IsEnabled) return true;
+                if (mod.IsEnabled && mod.Manifest?.ID == id) return mod;
             }
-#endif
-            return false;
+            return null;
         }
+#endif
 
         internal static bool HasMemoryConflict => IsRunning(ClaimsId);
         internal static bool MemoryCheckpointsAllowed => Plugin.CfgDisableMemoryCheckpoints?.Value != true;

@@ -7,12 +7,18 @@ using HarmonyLib;
 
 namespace ProbablyStolenTools
 {
-    // Deliberately bounded to the inspected build. No optional assembly reference or general field enumeration.
+    // Bind only the fields and methods used by the adapter, without referencing the optional DLL.
     internal sealed class SignboardCompatibility
     {
         private const string ModId = "PawnshopBillboards";
-        private static readonly Guid Supported = new("6a02d0ff-61d7-49db-9895-fe09c04b5741");
-        private static bool _warned, _noticeShown;
+        // Verified builds skip the advisory. Other builds can still use the same contract.
+        private static readonly Guid[] VerifiedBuilds =
+        {
+            new("6a02d0ff-61d7-49db-9895-fe09c04b5741"), // 1.0.48
+            new("28cc8158-ece9-42e5-bbcb-29a4eb8fa7d2")  // 1.0.54
+        };
+        private static Assembly _noticeAssembly;
+        private static bool _noticeShown;
         private static readonly HashSet<string> CaptureWaits = new();
         private static float _noticeRetryAt;
         private static class Api
@@ -20,74 +26,93 @@ namespace ProbablyStolenTools
             internal static FieldInfo Inventory, Owner, Run, Busy, Fault, Initialized, Dirty, Height, Expanded, RefreshAt, Dragged;
             internal static FieldInfo[] Maps = Array.Empty<FieldInfo>(), Placement = Array.Empty<FieldInfo>();
             internal static MethodInfo ClearViews, Commit;
-            private static bool _probed, _failed;
-            // No optional lookups in field initializers: Mono may run them before the enabled-mod guard.
-            private static void Ensure()
+            private static Assembly _assembly;
+            private static bool _usable;
+
+            // Resolve lazily within the active mod's assembly. A different binary gets a fresh probe.
+            internal static bool Prepare(Assembly assembly)
             {
-                if (_probed) return;
-                _probed = true;
+                if (assembly == null) return false;
+                if (ReferenceEquals(_assembly, assembly)) return _usable;
+                _assembly = assembly;
+                _usable = false;
                 try
                 {
-                    Inventory = AccessTools.Field("PawnshopBillboards.HangingStorage:Inventory");
-                    Owner = AccessTools.Field("PawnshopBillboards.BillboardManager:owner");
-                    Run = AccessTools.Field("PawnshopBillboards.BillboardManager:run");
-                    Busy = AccessTools.Field("PawnshopBillboards.BillboardManager:busy");
-                    Fault = AccessTools.Field("PawnshopBillboards.BillboardManager:fault");
-                    Initialized = AccessTools.Field("PawnshopBillboards.BillboardManager:initialized");
-                    Dirty = AccessTools.Field("PawnshopBillboards.BillboardManager:snapshotDirty");
-                    Height = AccessTools.Field("PawnshopBillboards.BillboardManager:heightOffset");
-                    Expanded = AccessTools.Field("PawnshopBillboards.BillboardManager:expanded");
-                    RefreshAt = AccessTools.Field("PawnshopBillboards.BillboardManager:refreshAt");
-                    Dragged = AccessTools.Field("PawnshopBillboards.BillboardManager:dragged");
+                    var storage = assembly.GetType("PawnshopBillboards.HangingStorage");
+                    var manager = assembly.GetType("PawnshopBillboards.BillboardManager");
+                    var placement = assembly.GetType("PawnshopBillboards.Placement");
+                    var stored = assembly.GetType("PawnshopBillboards.StoredBillboard");
+                    if (storage == null || manager == null || placement == null || stored == null)
+                        throw new InvalidOperationException("Required signboard types are missing.");
+
+                    // The loader permits literal member lookups. Check that every result came from this active DLL.
+                    Inventory = Field(AccessTools.Field("PawnshopBillboards.HangingStorage:Inventory"), storage, typeof(GameGridInventory));
+                    Owner = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:owner"), manager, typeof(PlayerStore));
+                    Run = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:run"), manager, typeof(string));
+                    Busy = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:busy"), manager, typeof(bool));
+                    Fault = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:fault"), manager, typeof(bool));
+                    Initialized = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:initialized"), manager, typeof(bool));
+                    Dirty = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:snapshotDirty"), manager, typeof(bool), writable: true);
+                    Height = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:heightOffset"), manager, typeof(int), writable: true);
+                    Expanded = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:expanded"), manager, typeof(bool), writable: true);
+                    RefreshAt = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:refreshAt"), manager, typeof(float), writable: true);
+                    Dragged = Field(AccessTools.Field("PawnshopBillboards.BillboardManager:dragged"), manager, typeof(GameItemElement));
                     Maps = new[] {
-                        AccessTools.Field("PawnshopBillboards.BillboardManager:records"),
-                        AccessTools.Field("PawnshopBillboards.BillboardManager:unavailable"),
-                        AccessTools.Field("PawnshopBillboards.BillboardManager:unresolved") };
+                        Map(AccessTools.Field("PawnshopBillboards.BillboardManager:records"), manager, placement),
+                        Map(AccessTools.Field("PawnshopBillboards.BillboardManager:unavailable"), manager, stored),
+                        Map(AccessTools.Field("PawnshopBillboards.BillboardManager:unresolved"), manager, stored) };
+                    FieldInfo Record(FieldInfo field, Type type) => Field(field, placement, type, isStatic: false, writable: true);
                     Placement = new[] {
-                        AccessTools.Field("PawnshopBillboards.Placement:uid"), AccessTools.Field("PawnshopBillboards.Placement:region"),
-                        AccessTools.Field("PawnshopBillboards.Placement:x"), AccessTools.Field("PawnshopBillboards.Placement:y"),
-                        AccessTools.Field("PawnshopBillboards.Placement:width"), AccessTools.Field("PawnshopBillboards.Placement:height"),
-                        AccessTools.Field("PawnshopBillboards.Placement:orientation"), AccessTools.Field("PawnshopBillboards.Placement:flipped"),
-                        AccessTools.Field("PawnshopBillboards.Placement:id"), AccessTools.Field("PawnshopBillboards.Placement:brightness"),
-                        AccessTools.Field("PawnshopBillboards.Placement:lastBrightness") };
-                    ClearViews = AccessTools.Method("PawnshopBillboards.BillboardManager:SceneUnloaded");
-                    Commit = AccessTools.Method("PawnshopBillboards.BillboardManager:Commit");
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:uid"), typeof(int)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:region"), typeof(int)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:x"), typeof(int)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:y"), typeof(int)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:width"), typeof(int)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:height"), typeof(int)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:orientation"), typeof(int)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:flipped"), typeof(bool)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:id"), typeof(string)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:brightness"), typeof(int)),
+                        Record(AccessTools.Field("PawnshopBillboards.Placement:lastBrightness"), typeof(int)) };
+                    ClearViews = Method(AccessTools.Method("PawnshopBillboards.BillboardManager:SceneUnloaded", Type.EmptyTypes), manager);
+                    Commit = Method(AccessTools.Method("PawnshopBillboards.BillboardManager:Commit", Type.EmptyTypes), manager);
+                    _usable = true;
                 }
                 catch (Exception e)
                 {
-                    _failed = true;
                     Inventory = Owner = Run = Busy = Fault = Initialized = Dirty = Height = Expanded = RefreshAt = Dragged = null;
                     Maps = Array.Empty<FieldInfo>(); Placement = Array.Empty<FieldInfo>();
                     ClearViews = Commit = null;
                     EventLog.Write("[Compatibility] Proper Signboards probe failed ("
                         + e.GetType().Name + ": " + e.Message + "); continuing without the signboard adapter.");
                 }
+                return _usable;
             }
-            internal static GameGridInventory Root()
+
+            private static FieldInfo Field(FieldInfo field, Type owner, Type type, bool isStatic = true, bool writable = false)
             {
-                ValidateBuild();
-                return Inventory.GetValue(null) as GameGridInventory
-                    ?? throw new InvalidOperationException("Proper Signboards hanging inventory is not initialized; retry after entering the shop.");
+                if (field == null || field.DeclaringType != owner || field.IsStatic != isStatic || field.IsLiteral
+                    || field.FieldType != type || (writable && field.IsInitOnly))
+                    throw new InvalidOperationException("Signboard field changed: " + owner.Name + "." + (field?.Name ?? "(missing)"));
+                return field;
             }
-            internal static bool SupportedBuild
+            private static FieldInfo Map(FieldInfo field, Type owner, Type value)
             {
-                get
-                {
-                    Ensure();
-                    if (_failed) return false;
-                    return !(Inventory == null || Inventory.Module == null || Inventory.Module.ModuleVersionId != Supported
-                        || Owner == null || Run == null || Busy == null || Fault == null || Initialized == null || Dirty == null
-                        || Height == null || Expanded == null || RefreshAt == null || Dragged == null
-                        || !NoArgumentsStatic(ClearViews) || !NoArgumentsStatic(Commit)
-                        || Array.Exists(Maps, f => f == null) || Array.Exists(Placement, f => f == null));
-                }
+                var type = field?.FieldType;
+                if (field == null || field.DeclaringType != owner || !field.IsStatic
+                    || !type.IsGenericType || type.GetGenericTypeDefinition() != typeof(Dictionary<,>))
+                    throw new InvalidOperationException("Signboard map changed: " + (field?.Name ?? "(missing)"));
+                var args = type.GetGenericArguments();
+                if (args[0] != typeof(int) || args[1] != value)
+                    throw new InvalidOperationException("Signboard map entries changed: " + field.Name);
+                return field;
             }
-            private static bool NoArgumentsStatic(MethodInfo method)
-                => method != null && method.IsStatic && method.GetParameters().Length == 0;
-            internal static void ValidateBuild()
+            private static MethodInfo Method(MethodInfo method, Type owner)
             {
-                if (!SupportedBuild)
-                    throw new InvalidOperationException("Proper Signboards build changed after capture; this checkpoint cannot be restored.");
+                if (method == null || method.DeclaringType != owner || !method.IsStatic || method.IsGenericMethod
+                    || method.ReturnType != typeof(void) || method.GetParameters().Length != 0)
+                    throw new InvalidOperationException("Signboard method changed: " + (method?.Name ?? "(missing)"));
+                return method;
             }
         }
         private readonly GameGridInventory _inventory;
@@ -98,30 +123,41 @@ namespace ProbablyStolenTools
         private readonly List<DictionaryEntry>[] _entries = new List<DictionaryEntry>[3];
         private readonly List<(object Record, object[] Values)> _placements = new();
 
+        private static Assembly ActiveAssembly => Plugin.CfgDisableSignboardCompatibility?.Value == true
+            ? null : OptionalModCompatibility.FindRunning(ModId)?.Assembly;
+
         internal static GameGridInventory Root()
         {
-            if (!OptionalModCompatibility.IsRunning(ModId)) return null;
-            if (!Api.SupportedBuild) { WarnUnsupported(); return null; }
-            return Api.Root();
+            if (!Api.Prepare(ActiveAssembly)) return null;
+            return (GameGridInventory)Api.Inventory.GetValue(null)
+                ?? throw new InvalidOperationException("Proper Signboards hanging inventory is not initialized; retry after entering the shop.");
         }
 
-        private static void WarnUnsupported()
-        {
-            if (_warned) return;
-            _warned = true;
-            EventLog.Write("[Compatibility] Proper Signboards build is not verified 1.0.48; signboard adapter skipped, memory checkpoints and native saves remain available. Hanging signboard rewind is unverified.");
-        }
+        private static bool IsVerified(Assembly assembly)
+            => Array.IndexOf(VerifiedBuilds, assembly.ManifestModule.ModuleVersionId) >= 0;
 
         internal static void Tick()
         {
-            if (_noticeShown || !OptionalModCompatibility.IsRunning(ModId) || Api.SupportedBuild) return;
-            WarnUnsupported();
+            var assembly = ActiveAssembly;
+            if (assembly == null) return;
+            if (!ReferenceEquals(_noticeAssembly, assembly))
+            {
+                _noticeAssembly = assembly;
+                _noticeShown = false;
+                _noticeRetryAt = 0;
+            }
+            if (_noticeShown) return;
+            bool usable = Api.Prepare(assembly);
+            if (usable && IsVerified(assembly)) return;
             float now = UnityEngine.Time.unscaledTime;
             if (Plugin.Store() == null || now < _noticeRetryAt) return;
             _noticeRetryAt = now + 1f;
-            _noticeShown = CompatibilityNotice.Show(InspectionLocale.Text(
-                "Proper Signboards 不是已适配的 1.0.48 构建。\n已跳过灯牌专项适配，不停用 QuickSL 或常规存档。\n此版本灯牌摘挂后的内存回溯未经验证，可能出现数据异常。",
-                "This Proper Signboards build is not the verified 1.0.48 build.\nSignboard-specific adaptation is skipped; QuickSL and native saving remain available.\nMemory rewind after hanging or removing signs is unverified and may cause data errors."));
+            _noticeShown = CompatibilityNotice.Show(usable ? InspectionLocale.Text(
+                "灯牌兼容补丁为旧版「更合理的灯牌」制作，当前版本仍会尝试兼容。\n若遇到异常，请在 QuickSL 设置 → 兼容性中手动禁用补丁。",
+                "The Proper Signboards patch was made for older versions and still tries to work with this version.\nIf you run into a bug, disable it manually in QuickSL Settings → Compatibility.")
+                : InspectionLocale.Text(
+                    "「更合理的灯牌」当前版本缺少此补丁所需的数据或接口，无法应用灯牌兼容补丁。\n普通节点和原版存档仍可用。",
+                    "This build of Proper Signboards does not provide the data or interfaces required by the patch.\nRegular checkpoints and native saves still work."));
         }
 
         internal static SignboardCompatibility Capture(PlayerStore store)
@@ -132,7 +168,7 @@ namespace ProbablyStolenTools
 
         internal static bool CaptureReady(PlayerStore store)
         {
-            if (!OptionalModCompatibility.IsRunning(ModId) || !Api.SupportedBuild) return true;
+            if (!Api.Prepare(ActiveAssembly)) return true;
             string reason;
             try
             {
@@ -172,10 +208,22 @@ namespace ProbablyStolenTools
             }
         }
 
+        internal static void ValidateCheckpoint(SignboardCompatibility captured)
+        {
+            if (captured != null) captured.Validate();
+            else if (Api.Prepare(ActiveAssembly))
+                throw new InvalidOperationException(InspectionLocale.Text(
+                    "此节点未包含灯牌兼容数据，请新建节点。",
+                    "This checkpoint was captured without the signboard patch. Create a new checkpoint first."));
+        }
+
         internal void Validate()
         {
-            Api.ValidateBuild();
-            if (!OptionalModCompatibility.IsRunning(ModId) || !ReferenceEquals(Api.Owner.GetValue(null), _owner)
+            if (!Api.Prepare(ActiveAssembly))
+                throw new InvalidOperationException(InspectionLocale.Text(
+                    "此节点需要灯牌兼容补丁，但补丁当前未生效。请使用新建的节点或原版存档。",
+                    "This checkpoint requires the signboard patch, which is currently inactive. Use a new checkpoint or a native save."));
+            if (!ReferenceEquals(Api.Owner.GetValue(null), _owner)
                 || !ReferenceEquals(Api.Inventory.GetValue(null), _inventory) || (string)Api.Run.GetValue(null) != _run
                 || !(bool)Api.Initialized.GetValue(null) || (bool)Api.Busy.GetValue(null) || (bool)Api.Fault.GetValue(null)
                 || Api.Dragged.GetValue(null) != null)

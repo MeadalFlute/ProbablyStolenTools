@@ -13,12 +13,11 @@ namespace ProbablyStolenTools
 
         // A native close contributes one lock that lasts until morning. A closed
         // save loaded from disk can have zero because the field is not serialized.
-        private static bool IsPhaseCount(PlayerStore.StoreState state, int count) => state switch
-        {
-            PlayerStore.StoreState.CLOSED => count == 0 || count == 1,
-            PlayerStore.StoreState.OPEN or PlayerStore.StoreState.MORNING => count == 0,
-            _ => false,
-        };
+        private static bool IsPhaseCount(PlayerStore.StoreState state, int count)
+            => IsRewindPhase(state) && (count == 0 || state == PlayerStore.StoreState.CLOSED && count == 1);
+
+        internal static bool IsRewindPhase(PlayerStore.StoreState state) => state is
+            PlayerStore.StoreState.CLOSED or PlayerStore.StoreState.OPEN or PlayerStore.StoreState.MORNING;
 
         internal static void Restore(PlayerStore store, int count)
         {

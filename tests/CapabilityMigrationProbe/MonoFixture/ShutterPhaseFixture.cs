@@ -19,11 +19,14 @@ public static partial class OfflineMonoFixture
         int Count() => (int)shutterLock.GetValue(store);
         int? SettledCount(bool settled) => (int?)phaseLock?.GetMethod("SettledCount", All)
             .Invoke(null, new object[] { store, settled });
+        bool IsRewindPhase(object value) => (bool)phaseLock.GetMethod("IsRewindPhase", All).Invoke(null, new[] { value });
+        var cash = playerType.GetField("playerCash", All);
 
-        object Capture(string name, int count)
+        object Capture(string name, int count, int capturedCash)
         {
             state.SetValue(store, Enum.Parse(state.FieldType, name));
             shutterLock.SetValue(store, count);
+            cash.SetValue(store, capturedCash);
             var access = accessType.GetConstructor(All, null,
                 new[] { typeof(Type), typeof(string), typeof(bool), typeof(bool), typeof(bool), typeof(bool) }, null)
                 .Invoke(new object[] { unity.GetType("UnityEngine.Object"), "Assembly-CSharp", true, true, true, false });
@@ -32,9 +35,9 @@ public static partial class OfflineMonoFixture
                 .Invoke(null, new object[] { access, new[] { root }, 1000, 10000, 1048576L });
         }
 
-        var open = Capture("OPEN", 0);
+        using var open = (IDisposable)Capture("OPEN", 0, 130);
         var openLock = SettledCount(true);
-        var closed = Capture("CLOSED", 1);
+        using var closed = (IDisposable)Capture("CLOSED", 1, 150);
         var closedLock = SettledCount(true);
 
         void Restore(object graph, int? capturedLock, string expectedState, int liveCount, int expectedCount)
@@ -51,13 +54,35 @@ public static partial class OfflineMonoFixture
 
         Restore(open, openLock, "OPEN", 1, 0);
         Restore(closed, closedLock, "CLOSED", 0, 1);
-        var loadedClosed = Capture("CLOSED", 0);
+        using var loadedClosed = (IDisposable)Capture("CLOSED", 0, 160);
         var loadedClosedLock = SettledCount(true);
-        var morning = Capture("MORNING", 0);
+        using var morning = (IDisposable)Capture("MORNING", 0, 100);
         var morningLock = SettledCount(true);
         Restore(loadedClosed, loadedClosedLock, "CLOSED", 0, 0);
         Restore(closed, closedLock, "CLOSED", 0, 1);
         Restore(morning, morningLock, "MORNING", 1, 0);
+
+        // The retained targets are applied directly from MORNING, with no native opening callback.
+        foreach (var later in new[] { (open, openLock, "OPEN", 0, 130), (closed, closedLock, "CLOSED", 1, 150) })
+        {
+            if (!IsRewindPhase(state.GetValue(store)) || !IsRewindPhase(Enum.Parse(state.FieldType, later.Item3))
+                || SettledCount(true) != 0)
+                throw new Exception("The restore gate refused a stable morning and a retained later shop phase.");
+            Restore(later.Item1, later.Item2, later.Item3, 0, later.Item4);
+            if ((int)cash.GetValue(store) != later.Item5)
+                throw new Exception("Direct forward rewind did not restore the target business state.");
+            Restore(morning, morningLock, "MORNING", later.Item4, 0);
+        }
+        shutterLock.SetValue(store, 1);
+        if (SettledCount(true).HasValue) throw new Exception("A morning shutter animation lock became restorable.");
+        foreach (object phase in Enum.GetValues(state.FieldType))
+        {
+            string name = phase.ToString();
+            if (IsRewindPhase(phase) != (name == "OPEN" || name == "CLOSED" || name == "MORNING"))
+                throw new Exception("Unexpected rewind eligibility for " + phase);
+        }
+        if (IsRewindPhase(Enum.ToObject(state.FieldType, -1)))
+            throw new Exception("Unknown shop phase became restorable.");
 
         state.SetValue(store, Enum.Parse(state.FieldType, "OPEN"));
         shutterLock.SetValue(store, 1);
@@ -67,6 +92,6 @@ public static partial class OfflineMonoFixture
         if (SettledCount(false).HasValue) throw new Exception("A mid-transition closing lock became restorable.");
         shutterLock.SetValue(store, 2);
         if (SettledCount(true).HasValue) throw new Exception("A stacked closing lock became restorable.");
-        Console.WriteLine("PASS actual game Mono: shutter phase rewind restores stable locks and preserves transient locks.");
+        Console.WriteLine("PASS actual game Mono: retained OPEN and CLOSED restore directly from MORNING, with business state and stable shutter locks; transient locks and unknown phases remain excluded.");
     }
 }

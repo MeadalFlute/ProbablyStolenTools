@@ -21,7 +21,7 @@ namespace ProbablyStolenTools
 #endif
     {
         public const string Guid = "dsh.probablystolen.tools";
-        public const string Version = "1.0.1";
+        public const string Version = "1.0.5";
 
         internal static ModLogger LogSource;
         internal static Plugin Instance;
@@ -198,6 +198,9 @@ namespace ProbablyStolenTools
         internal static ConfigEntry<bool> CfgHistory;
         internal static ConfigEntry<bool> CfgCustomerCheckpoint;
         internal static ConfigEntry<bool> CfgDisableMemoryCheckpoints, CfgWholeDayMemory;
+#if MONO
+        internal static ConfigEntry<bool> CfgDisableSignboardCompatibility;
+#endif
         internal static ConfigEntry<string> CfgHandledMemoryConflicts, CfgNotifiedMemoryConflicts;
         internal static ConfigEntry<bool> CfgAutoCheckpoints;
         internal static ConfigEntry<bool> CfgKeepPreviousDay;
@@ -356,6 +359,10 @@ namespace ProbablyStolenTools
                 "Keep the latest 20 customer/manual checkpoints per retained day, plus one morning anchor. F6 opens checkpoint selection.");
             CfgDisableMemoryCheckpoints = Config.Bind("CustomerCheckpoint", "DisableMemory", false,
                 "Disable all memory checkpoint capture and restore. A newly detected blacklisted mod turns this on once; turning it off manually accepts unsupported conflict risks.");
+#if MONO
+            CfgDisableSignboardCompatibility = Config.Bind("Compatibility", "DisableSignboardPatch", false,
+                "Disable the QuickSL compatibility patch for Proper Signboards.");
+#endif
             CfgHandledMemoryConflicts = Config.Bind("Compatibility", "HandledMemoryConflicts", "",
                 "Mod IDs whose one-time memory-disable default has already been applied. Preserve this value to retain a manual override across restarts.");
             CfgNotifiedMemoryConflicts = Config.Bind("Compatibility", "NotifiedMemoryConflicts", "",

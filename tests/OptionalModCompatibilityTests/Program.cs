@@ -288,4 +288,22 @@ Test("per-frame ticks reuse loader snapshot, polling and action boundaries still
     Check(OptionalModCompatibility.MemoryCheckpointsAllowed && ModLoader.Reads == 1);
     Check(OptionalModCompatibility.Status.Contains("forced on"));
 });
+Test("night-run suppression follows the current location and clears on return", () =>
+{
+    ModHelper.Location = "nightrun.run";
+    Check(NightRunCompatibility.IsAway);
+    ModHelper.Location = "";
+    Check(!NightRunCompatibility.IsAway);
+    ModHelper.Location = "some.other.location";
+    Check(!NightRunCompatibility.IsAway);
+});
+Test("an unavailable night-run API falls back without throwing or retrying every frame", () =>
+{
+    ModHelper.LocationFailure = new MissingMethodException("location API unavailable");
+    ModHelper.LocationReads = 0;
+    EventLog.Lines.Clear();
+    for (int i = 0; i < 100; i++) Check(!NightRunCompatibility.IsAway);
+    Check(ModHelper.LocationReads == 1 && EventLog.Lines.Count == 1
+        && EventLog.Lines[0].Contains("MissingMethodException"));
+});
 Console.WriteLine($"Passed {passed} optional-mod compatibility tests.");

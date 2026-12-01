@@ -1,13 +1,17 @@
 # Probably Stolen Tools — 交接文档
 
-## 当前工作区（2026-11-29）
+## 当前工作区（2026-12-01）
 
-以 `D:\Program\GameProject\ProbablyStolen\ProbablyStolenMod` 为 QuickSL 仓库根目录。Git、构建和测试从本目录运行；开发线是 `main` 的 QuickSL 拆分线（本地 1.0.1，起自 1.0.0），`Full` 保留 0.9.10 完整版。下文较早的部署、候选、路径和验收数字仅作历史记录。
+以 `D:\Program\GameProject\ProbablyStolen\ProbablyStolenMod` 为 QuickSL 仓库根目录。Git、构建和测试从本目录运行；开发线是 `main` 的 QuickSL 拆分线（本地 1.0.5，起自 1.0.0），`Full` 保留 0.9.10 完整版。下文较早的部署、候选、路径和验收数字仅作历史记录。
 
 - `../ShiftToolbox/` 是独立 Shift 工具箱仓库；QuickSL 不依赖它来构建，联调时给 `scripts/Test-SplitMono.ps1` 显式传 `-ToolboxDll`。`../ProbablyStolenMod-beta-generic/` 是旧 beta 通用线的独立仓库；本仓库的 beta 与通用 manifest 在 `release/beta/`、`release/universal/`。`../ProbablyStolenWorkshopUploader/` 与 `../ProbablyStolenSmartArrange/` 是其他项目。
 - 对外或跨项目交流材料（审查、回执、交接）放在 `D:\Program\GameProject\ProbablyStolen\Signboard`（`../Signboard/`）；已提交的历史研究仍从 `research/` 查找。此仓库生成物进 `out/`，布局生成器和部署脚本分别在本仓库 `tools/`、`scripts/`；共享的旧产物和 SteamCMD 分别在 `../out/`、`../tools/`。
 - 本机游戏目录由 `src/ProbablyStolenTools/local.props` 指定，当前为 `E:\SteamLibrary\steamapps\common\Probably Stolen`；11 月 29 日闭店问题会话实际运行 **0.46D**。游戏日志在 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`：同次会话先配对 `PSTools.log`、`Player.log` 与 `GameLog_*.txt`；工坊订阅副本与 `Mods/ProbablyStolenTools/` 本地副本需分别核对。
-- 1.0.1 已部署到本机开发 Mods 目录（干净包 `D:\Program\GameProject\out\quicksl-1.0.1-universal`），主 DLL `A2391EDD…`，双版本 helper `051D390E…`；备份与结果见 `out/full-release-deploy-20261129-174412/deployment.json`（118 个存档目录文件不变、设置未导入、部署时未启动游戏）。闭店回溯修复、审查与处理回执见 `../Signboard/` 内 `2026-11-29-quicksl-shutter-rewind*.md`。0.46D 在较早的 1.0.1 会话已确认闭店→回溯营业（锁 `1->0`）→再次闭店，以及次日正常开业；营业→回溯闭店（锁 `0->1`）有离线覆盖，实机待验。
+- 2026-12-01 **1.0.5 已本地部署**：夜行地点查询出错时只停用夜行隐藏并尝试记录一次日志，面板及回溯热键继续工作。源码可供 Shift Toolbox 同步。审查回执见 `../Signboard/2026-12-01-quicksl-1.0.5-review-followup.md`。本地包 `out/quicksl-1.0.5-universal/ProbablyStolenTools/`，主 DLL `58CF117B…`、双版本 helper `051D390E…`；记录 `out/full-release-deploy-20261201-201940/deployment.json`。121 个存档目录文件未变，未启动游戏、未发布。
+- 1.0.4 本地部署已被替换：稳定早市可直接恢复已保留的营业或闭店内存节点，无需先开门。01 日 20:14 的 0.46D 实机日志确认早市直达营业顾客节点；闭店目标仍只有离线覆盖。累计审查从 `v1.0.1` 开始，见 `../Signboard/2026-12-01-quicksl-1.0.4-review.md`。历史包 `out/quicksl-1.0.4-universal/ProbablyStolenTools/`，记录 `out/full-release-deploy-20261201-195843/deployment.json`。
+- 2026-12-01 的 1.0.3 本地部署已被替换。该版改为灯牌更新后若必需接口仍匹配，默认继续尝试兼容；未核查的构建提示可手动禁用。开关位于设置末尾「兼容性」，配置键 `Compatibility.DisableSignboardPatch`。历史包 `out/quicksl-1.0.3-universal/ProbablyStolenTools/`，部署记录 `out/full-release-deploy-20261201-145002/deployment.json`。分轮审查见 `../Signboard/2026-12-01-quicksl-signboard-forward-compat-review.md`。
+- 2026-12-01 的 1.0.2 本地部署已被替换。该版首次适配灯牌 1.0.54，并根据原版地点 `nightrun.run` 临时隐藏 QuickSL 和双装共享面板；审查、工具箱复用和实机验收见 `../Signboard/2026-12-01-quicksl-mod-compat-review.md`。历史包在 `out/quicksl-1.0.2-universal/ProbablyStolenTools/`，部署记录 `out/full-release-deploy-20261201-143426/deployment.json`。
+- 1.0.1 的本地部署已被替换，历史包在 `D:\Program\GameProject\out\quicksl-1.0.1-universal`，主 DLL `A2391EDD…`，双版本 helper `051D390E…`；历史备份与结果见 `out/full-release-deploy-20261129-174412/deployment.json`。闭店回溯修复、审查与处理回执见 `../Signboard/` 内 `2026-11-29-quicksl-shutter-rewind*.md`。0.46D 在较早的 1.0.1 会话已确认闭店→回溯营业（锁 `1->0`）→再次闭店，以及次日正常开业；营业→回溯闭店（锁 `0->1`）有离线覆盖，实机待验。
 - 2026-11-29 18:15 **1.0.1 已推送并发布**：`main` `9d80d0a..b9fd5af`（修复 `e65c3ff` + 记录 `b9fd5af`），标签 `v1.0.1`（annotated，`67acff84…`），GitHub Release `releases/tag/v1.0.1`（正式版，非 pre-release）。资产 `ProbablyStolenTools.zip` 570875 bytes / `FC472655…`，GitHub 回读 digest 与本地一致；ZIP 根目录含 `LICENSE`（本次起补入），`ProbablyStolenTools/` 仍为四个可加载文件。构建来源干净提交 `e65c3ff`，`provenance.json` 记 `BuildDirty=false`。未推送工坊。
 
 > **2026-11-27 1.0.0 拆分线（当前源码，`main`）**：从 0.9.9 拆出的 QuickSL，只保留实时回溯/快照，
@@ -357,7 +361,7 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 
 - 绝不主动调用 `PlayerEngine.SaveGame()`，不修改存档文件。
 - 顾客节点纯内存恢复；文件回溯只加载不写回。
-- 部署脚本备份存档/Mods、校验存档/游戏程序集/其他 Mod 不变、按完整路径关闭游戏、不自动启动。
+- 部署脚本按完整路径检查游戏进程，运行中拒绝部署。游戏退出后备份存档与 Mods，校验存档、游戏程序集及其他 Mod 不变，不自动启动游戏。
 - 不 `Process.Start` / `Application.OpenURL`；不修改加载器、信任记录、Steam 类型；不打包 `0Harmony`。
 - 当前 Mono 迁移候选只声明 `files`；主 DLL 与 `ProbablyStolenTools.StaticLayouts.dll` 必须同时发货/扫描。Cecil、生成器、net8 宿主字段表、负例与原生离线宿主不得随 Mod 发布。
 

@@ -913,9 +913,18 @@ namespace ProbablyStolenTools
             }
 
             if (_inputBroken) return;
-            if (CheckpointPanel.SuppressHotkeys || ToolboxBridge.PeerCapturing) return;
             try
             {
+                if (NightRunCompatibility.IsAway)
+                {
+                    if (CheckpointPicker.Active)
+                    {
+                        CheckpointPicker.Cancel();
+                        CheckpointPicker.RevealPanel = false;
+                    }
+                    return;
+                }
+                if (CheckpointPanel.SuppressHotkeys || ToolboxBridge.PeerCapturing) return;
                 if (CheckpointPicker.TickInput()) return;
                 if (!StoreUIManager.IsAnyTyping())
                 {

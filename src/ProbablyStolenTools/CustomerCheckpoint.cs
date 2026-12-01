@@ -751,7 +751,9 @@ namespace ProbablyStolenTools
                 case "differentClient": return "当前顾客不是该节点记录的顾客";
                 default:
                     if (key.StartsWith("state=", StringComparison.Ordinal))
-                        return "当前不是营业/闭店状态（state=" + key.Substring(6) + "）";
+                        return "当前不在可回溯的店铺状态（state=" + key.Substring(6) + "）";
+                    if (key.StartsWith("targetState=", StringComparison.Ordinal))
+                        return "目标节点的店铺状态无法恢复（state=" + key.Substring(12) + "）";
                     return key;
             }
         }
@@ -1188,12 +1190,12 @@ namespace ProbablyStolenTools
                 bool crossDay = target.Day != Boundary.Day;
                 if (crossDay && (Plugin.CfgKeepPreviousDay?.Value != true || Math.Abs((long)target.Day - Boundary.Day) != 1))
                     blockers.Add("dayChanged");
-                int state = (int)store.storeState;
-                // 手动节点允许在同一营业状态下回溯（包括早市 state=2）；自动节点仍只支持营业/闭店。
-                bool sameState = target.StoreState == state;
-                if (state != 0 && state != 1 && !((target.IsManual || target.IsDayStart || target.IsReturn) && sameState) && !(crossDay && state == 2))
-                    blockers.Add("state=" + state);
-                if (crossDay || target.IsDayStart)
+                var state = store.storeState;
+                var targetState = (PlayerStore.StoreState)target.StoreState;
+                if (!CheckpointShutterLock.IsRewindPhase(state)) blockers.Add("state=" + (int)state);
+                if (!CheckpointShutterLock.IsRewindPhase(targetState)) blockers.Add("targetState=" + target.StoreState);
+                // A settled morning can restore any retained shop phase; no need to open a new branch first.
+                if (crossDay || state == PlayerStore.StoreState.MORNING || targetState == PlayerStore.StoreState.MORNING)
                 {
 #if MONO
                     if (CurrentConverterHelper.isNightCycle) blockers.Add("nightCycle");
@@ -1312,6 +1314,7 @@ namespace ProbablyStolenTools
             try
             {
 #if MONO
+                SignboardCompatibility.ValidateCheckpoint(target.Signboards);
                 ToolboxBridge.Reset();
 #endif
                 // Preflight before any mutation, including current objects created since the checkpoint.
@@ -1339,9 +1342,6 @@ namespace ProbablyStolenTools
                 phase = "target-preflight";
                 preflightMode = target.Graph.ValidateRestore();
 #if MONO
-                target.Signboards?.Validate();
-                if (target.Signboards == null && SignboardCompatibility.Root() != null)
-                    throw new InvalidOperationException("Proper Signboards was enabled after this checkpoint; create a new checkpoint first.");
                 // Validate independent retention before the first business write; live differences are expected here.
                 target.BlockOracle?.ValidateRetention();
 #endif

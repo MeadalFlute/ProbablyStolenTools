@@ -6,6 +6,18 @@ public sealed class LoadedMod
     public bool IsEnabled;
 }
 public sealed class ModManifest { public string ID; }
+public static class ModHelper
+{
+    public static string Location = "";
+    public static Exception LocationFailure;
+    public static int LocationReads;
+    public static string GetCurrentAfterhourLocationId()
+    {
+        LocationReads++;
+        if (LocationFailure != null) throw LocationFailure;
+        return Location;
+    }
+}
 public static class ModLoader
 {
     public static List<LoadedMod> Registered = new();
