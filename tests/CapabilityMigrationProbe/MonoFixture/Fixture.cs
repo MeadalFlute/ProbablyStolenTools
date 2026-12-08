@@ -113,6 +113,7 @@ public static partial class OfflineMonoFixture
         CheckShutterPhaseRewind(mod, game, unity);
         CheckAutomaticCheckpointGates(mod);
         CheckBrewingCompatibility(mod, game);
+        CheckLiunianRewind(mod, game, unity);
         var toolboxPath = Environment.GetEnvironmentVariable("SHIFT_TOOLBOX_TEST_DLL");
         if (!string.IsNullOrEmpty(toolboxPath))
         {
@@ -129,6 +130,7 @@ public static partial class OfflineMonoFixture
         CheckReadPassAndSharing(mod);
         CheckProtectedBoundary(mod, game);
         CheckBoundaryCoverage(mod, game);
+        CheckBetaApiRewind(mod, game, unity);
         object Data(string name) => System.Runtime.Serialization.FormatterServices.GetUninitializedObject(game.GetType(name, true));
         var accessType = mod.GetType("ProbablyStolenTools.ManagedStateAccess", true);
         var graphType = mod.GetType("ProbablyStolenTools.StateGraph", true);

@@ -155,23 +155,11 @@ public static partial class OfflineMonoFixture
             if (CaptureReady()) throw new Exception("Missing hanging inventory must defer capture.");
             storage.GetField("Inventory", All).SetValue(null, grid);
             if (!CaptureReady()) throw new Exception("Capture must resume after signboard initialization.");
-            var verified = (Guid[])bridge.GetField("VerifiedBuilds", All).GetValue(null);
             var mvid = external.ManifestModule.ModuleVersionId;
-            int verifiedIndex = Array.IndexOf(verified, mvid);
-            bool IsVerified() => (bool)bridge.GetMethod("IsVerified", All).Invoke(null, new[] { external });
-            try
-            {
-                if (verifiedIndex >= 0)
-                {
-                    if (!IsVerified()) throw new Exception("A reviewed build should omit the advisory.");
-                    verified[verifiedIndex] = Guid.Empty;
-                }
-                if (IsVerified() || !CaptureReady() || !ReferenceEquals(bridge.GetMethod("Root", All).Invoke(null, null), grid)
-                    || bridge.GetMethod("Capture", All).Invoke(null, new[] { owner }) == null)
-                    throw new Exception("An unverified build with a matching contract must keep the adapter.");
-                ValidateCheckpoint(snapshot);
-            }
-            finally { if (verifiedIndex >= 0) verified[verifiedIndex] = mvid; }
+            bridge.GetMethod("Tick", All).Invoke(null, null);
+            if (bridge.GetField("_noticeAssembly", All).GetValue(null) != null)
+                throw new Exception("A matching signboard contract must not enter the popup path.");
+            ValidateCheckpoint(snapshot);
             CheckRejected(null);
             disable.SetValue(null, off);
             CheckInactive();
@@ -191,7 +179,7 @@ public static partial class OfflineMonoFixture
             enabled.SetValue(fake, false);
             CheckRejected(snapshot);
             records.Clear(); unavailable.Clear(); unresolved.Clear();
-            Console.WriteLine("PASS actual Proper Signboards " + mvid + ": detached inventory and three metadata cycles, advisory-only unknown build, disabled/missing contract bypasses probe or skips adapter, restore preflight rejects mismatched checkpoints. No Unity UI or save serialization invoked.");
+            Console.WriteLine("PASS actual Proper Signboards " + mvid + ": matching contract skips popup, detached inventory and three metadata cycles, disabled/missing contract bypasses probe or skips adapter, restore preflight rejects mismatched checkpoints. No Unity UI or save serialization invoked.");
         }
         finally
         {

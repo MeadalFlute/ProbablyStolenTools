@@ -1,130 +1,78 @@
-[h1]QuickSL / Probably Stolen Tools[/h1]
-Made a bad deal? Found something great you couldn't afford? Regret it the moment the customer walks out?
-[b]QuickSL[/b] lets you rewind the whole pawnshop a few minutes into the past — shelves, cash, offers and customers, all of it.
-
+Made a bad deal? Found something great you couldn't afford? Regret it the moment the customer walks out? Poured the wrong solution while brewing chemicals? Went out only to find the Doctor wasn't selling what you needed?
+[b]QuickSL[/b] rewinds the whole pawnshop a few minutes into the past — helping you find the right world line.
 [hr][/hr]
-
-[h2]◆ Rewind[/h2]
-
+[h2]◆ Core features[/h2]
 [list]
-[*][b]Customer checkpoints[/b]: a full snapshot is captured automatically after each ordinary customer's opening dialogue; double-click a checkpoint to return to that moment.
-[*][b]Manual checkpoints[/b]: press F9 at any time; no customer needs to be present.
-[*][b]Cross-day history[/b]: the session keeps today and yesterday; up to 20 customer/manual/closed-shop checkpoints per day, plus one free day-start anchor. Older days are released when a third day begins.
-[*][b]F5 / F7[/b]: back to the previous day / back to today's opening, preferring the in-memory morning anchor. Adjacent days stay browsable after a rewind.
-[*][b]F6 picker[/b]: Up/W and Down/S to move, Enter to confirm, Esc to cancel, or double-click a node. Middle/side mouse buttons can be assigned to navigation.
-[*][b]Branch summaries[/b]: old nodes can be browsed without deleting the future; it is discarded only when a new branch starts, leaving up to 80 summaries.
-[*][b]Leaving and returning[/b]: leaving pauses capture; returning and staying settled for ~0.5 seconds creates a node. Closed shops may keep the shutter locked overnight; OPEN/MORNING must unlock.
+[*][b]Customer checkpoints[/b] — a complete snapshot is saved automatically whenever a customer arrives. Double-click the checkpoint to jump back to that moment.
+[img]https://images.steamusercontent.com/ugc/11880373453242766949/F4C2FF336A250CCEEA7286F5FF8C5182F87E5FEF/[/img]
+[*][b]Back to today's opening[/b] — redo the whole day from scratch. If you don't touch the display window, the customer list is not disturbed. If you want, it also offers random reseeding.
+[*][b]Back to the previous day[/b] — return to the previous day's opening and redo the entire day; the rewind itself does not overwrite your current save slot, but sleeping into the next day will overwrite the save for that date.
+[*][b]Graphical panel[/b] — double-click a checkpoint to rewind, no need to memorize hotkeys. [spoiler]Custom hotkeys are supported, of course.[/spoiler] Regret a rewind? You can still undo it before the next customer arrives.
+[img]https://images.steamusercontent.com/ugc/12479979338550278730/9E87BD0BABAEAEE0A02DBED78D6476FDD1C825D0/[/img]
 [/list]
-
 [hr][/hr]
-
-[h2]◆ Chemistry assist[/h2]
-
+[h2]◆ Where did the bundled tools go?[/h2]
+QuickSL now focuses on rewinding and can be used on its own.
+Quick appraisal, water and wine labels, chemistry assistance, window snapping and pinning have been split into a separate mod: [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3848864649]Shift Toolbox[/url].
+[hr][/hr]
+[h2]◆ How to use[/h2]
+[olist]
+[*]Enable [b]QuickSL[/b] in the game's Mods menu and restart when prompted.
+[*]Load a save and enter the shop, then use the panel in the top-left corner. Press [b]F8[/b] to show or hide it.
+[*]The panel lists customer checkpoints — [b]double-click any entry[/b] to rewind to that moment. Note that checkpoints are created after the customer's dialogue ends, so quickly calling the next customer skips that checkpoint.
+[*]For whole-day rewinds, use the "Back to opening" / "Back to previous day" buttons in the panel (F7 / F5 also work).
+[*]Toggle features and rebind hotkeys in the panel's settings.
+[/olist]
+The panel can be dragged, resized and collapsed; its position and toggles are saved.
+[hr][/hr]
+[h2]◆ Notes[/h2]
 [list]
-[*][b]Composition and water labels[/b]: shows the main component, share, purity and grade; empty containers/seeds get proper names, and plant matter no longer takes over the main component.
-[*][b]Auto-blend[/b]: dropping blendable items into a blender follows the game's own blend rules and sound; different products stay separate, and the batch is stopped early when capacity is insufficient.
-[*][b]Rapid extraction[/b]: adding liquid to a container with a positive amount of alcohol converts the three mushroom-mash types into their extracts using the original ratios, rounding and conditions.
-[*][b]Rapid reactions[/b]: a separate switch for only the nine explicit non-thermal reactions, with at most 512 extra steps per run and stopping as soon as nothing changes.
-[*][b]Facility projections[/b]: tooltips for the water purifier, evaporator, hydroponic tray and fish tank/RAS show expected overnight output or removal, with warnings for missing water, containers or power.
-[*]Every assist can be disabled independently. Automation never runs while loading, restoring or during forbidden night transitions.
+[*]Customer checkpoints are kept in memory, so you can rewind after leaving the shop or across days.
+[*]"Back to opening / Back to previous day" [b]does not overwrite your current save slot[/b], and a [i].pre_restore[/i] backup is kept alongside. A manual save before first use is still recommended, especially with many mods.
+[*][b]The mod never calls the game's save function on its own[/b] and does not touch save files while you are idle; the only time it modifies a save file is when it cleans up one duplicate old save after you settle into the next day following "Back to previous day".
+[*]If anything looks wrong after a rewind, return to the main menu and load again first.
 [/list]
-
 [hr][/hr]
-
-[h2]◆ Other tools[/h2]
-
-[list]
-[*][b]Quick appraisal[/b]: the inspection screen lists authenticity, issues and a suggested price, with optional auto-submit.
-[*][b]Double-click to inspect[/b]: double-click an inspectable item to use a magnifying glass from your inventory, saving a drag.
-[*][b]Water quality labels[/b]: water quality is labelled in real time and mismatches are highlighted in red.
-[*][b]Wine labels[/b]: shows glowberry condition; unfermented bottles show expected quality, with low water reported separately.
-[*][b]Dialogue fast-forward[/b]: advances ordinary customer small talk and stops at choices, SEC encounters and important dialogue.
-[*][b]Multi-language[/b]: annotations read the game's native localization keys and follow the selected game language.
-[/list]
-
-[hr][/hr]
-
-[h2]◆ Settings and actions[/h2]
-
-[list]
-[*]Automatic checkpoints are on by default. When disabled, automatic morning/customer/closed/return nodes stop; manual F9, the picker and retained-node rewinds still work, while F5/F7 load a save file. Settings also has quick reload save and reroll random, both unbound by default.
-[/list]
-
-[hr][/hr]
-
-[h2]◆ Snapshot limits and diagnostics[/h2]
-
-[list]
-[*]The gear panel under Main Menu -> Mods -> Probably Stolen Tools can adjust object, field-slot and byte limits; PSTools.settings.xml can also be edited after closing the game.
-[*]Higher limits allow larger checkpoints but may use more memory and cause longer pauses; below-limit graphs do not traverse extra objects.
-[*]A failed capture shows the concrete exception, current limits and an actionable suggestion; logs include timing, object/slot scale and cleanup information.
-[*]Settings -> View log shows the end of PSTools.log in game and copies the log path.
-[/list]
-
-[hr][/hr]
-
-[h2]◆ Save safety[/h2]
-
-[list]
-[*]The mod never calls the game's save function on its own and never modifies save files while idle.
-[*]Customer/manual checkpoints are pure memory restores. F5/F7 load a copy of the checkpoint without writing the active save, and keep a [i].pre_restore[/i] backup before restore.
-[*]Duplicate-history cleanup protects files waiting to be restored and files shared by other history entries; a mismatched load cancels immediately and keeps the recovery file.
-[*]A manual save before the first use is still recommended, especially with many mods.
-[/list]
-
-[hr][/hr]
-
-[h2]◆ Installation and hotkeys[/h2]
-
-[list]
-[*]Click Subscribe on the Steam Workshop page, enable the mod in the game's Mods menu and restart when prompted.
-[*]Load a save, enter the shop and press [b]F8[/b] to open the panel (press again to collapse).
-[*]Defaults: F6 picker, F5 previous day, F7 today's opening, F8 panel, F9 manual checkpoint.
-[*]All keys are rebindable: F8 -> Settings -> Hotkeys; conflicting keys are swapped automatically.
-[*]For manual installation, keep both [b]ProbablyStolenTools.dll[/b] and [b]ProbablyStolenTools.StaticLayouts.dll[/b]; do not replace only the main DLL.
-[/list]
-
-[hr][/hr]
-
-[h2]◆ Compatibility[/h2]
-
-[list]
-[*]One package contains compatibility data for [b]stable 0.46D[/b] and [b]beta 1.0.0.14[/b], selected automatically at startup; future game versions still need a mod update.
-[*]1.0.0.14 is still a beta; back up saves before first use. If checkpoints fail after switching back to stable, report the game version, PSTools.log and mod list.
-[*]Requires only the [b]files[/b] capability and no network access; reflection-external and dynamic-code are no longer required.
-[*]Generally compatible with mods that do not modify the same UI or add very large object graphs. Large saves may hit a snapshot limit; raise it in the gear panel if needed.
-[/list]
-
-[hr][/hr]
-
 [h2]◆ FAQ[/h2]
-
-[b]Q: The customer disappeared after I rewound.[/b]
-A: Rewind to a checkpoint taken [b]before[/b] the customer arrived; checkpoints are created after the dialogue ends.
-
+[b]Q: Where do I open the settings panel?[/b]
+A: Press [b]F8[/b] to open the in-game panel and switch to the "Settings" tab; you can also click "Open QuickSL panel" at the bottom of this mod's config window in the Mods menu, or open it from the main menu.
+[b]Q: The customer disappeared after a rewind.[/b]
+A: This should no longer happen. But if it does, relax — it is only a temporarily missing model, which reappears on the next state update and does not affect gameplay.
 [b]Q: Why is the checkpoint list shorter?[/b]
-A: Browsing old nodes does not delete the future immediately; it is truncated only when the next customer starts a new branch. Leaving pauses capture, and cross-day history keeps only the adjacent two days.
-
+A: After you take the next customer, abandoned future branches are automatically truncated.
 [b]Q: Will this corrupt my save?[/b]
-A: The mod never writes saves on its own; F5/F7 load a copy and keep .pre_restore. Still back up important progress manually.
-
-[b]Q: Checkpoints fail after a game update.[/b]
-A: Wait for a mod update and do not put DLLs from unofficial sources into Mods; include the game version and log so the cause can be identified.
-
+A: The mod does not overwrite your save slot: rewinds only happen when you actively ask for them, and a [i].pre_restore[/i] backup is kept alongside. The only thing that touches save files is cleaning up one duplicate old save after you settle into the next day following "Back to previous day". The game itself also keeps daily saves, so even a broken save can be recovered easily. Still, back up important progress manually.
 [hr][/hr]
-
-[h2]◆ Source and feedback[/h2]
-
-This project is fully open source: [url=https://github.com/MeadalFlute/ProbablyStolenTools]github.com/MeadalFlute/ProbablyStolenTools[/url]
-
-If something goes wrong, tell us [b]what you were doing[/b] and [b]whether you had rewound[/b], and attach the log:
-
+[h2]◆ Compatibility[/h2]
+[list]
+[*]Works with both the [b]stable[/b] and [b]beta[/b] builds of Probably Stolen through the game's built-in mod loader; one package picks the right data automatically.
+[*]Requires only the [b]files[/b] capability, with no network access.
+[*]Generally compatible with mods that do not modify the same UI; mods that share a UI or add new data structures will show a conflict notice, and you can fall back to the native load menu if needed.
+[spoiler]In practice, most mods that add data structures are compatible, just a little slower. The side effect is a small chance of losing items if the other mod bypasses the API provided by the game's mod loader.[/spoiler]
+[*]Runtime data tables are static tables shipped with the package, as required by the next safe-update policy; every game version update still needs a table regenerated by me and shipped with the package.
+[*]If there is a mod you would like supported, contact me or adapt it yourself as described below.
+[/list]
+[hr][/hr]
+[h2]◆ Source and re-adaptation[/h2]
+This project is fully open source: [url=https://github.com/MeadalFlute/ProbablyStolenTools]GitHub repository[/url]
+The mod ecosystem has no unified framework yet and implementations differ widely, so supporting every mod individually is not realistic. That is why the source and handover docs are in the repository:
+[list]
+[*][b]AGENT.md[/b] documents the project structure, patch hooks, snapshot field constraints, and the build and deployment flow;
+[*]If a mod you installed conflicts, [b]you do not have to wait for me[/b] — hand the repository and that mod to your own AI assistant, let it read AGENT.md, and have it build a patched version;
+[*]Compatibility patches are welcome as pull requests; just include the log and reproduction steps.
+[/list]
+[hr][/hr]
+[h2]◆ Known issues[/h2]
+[list]
+[*][strike]After closing the shop — and after rewinding the last customer before closing — the shop could not be closed again.[/strike]This should be fixed by now, but if you still hit it, wait a while and the mod will try to reset that value so you can close the shop. Alternatively, rewind to the second-to-last customer; the value is restored by the game itself when you call the next customer.
+[/list]
+For serious bugs, please leave a comment and it will be fixed.
+[hr][/hr]
+[h2]◆ Feedback[/h2]
+If you run into a problem, please describe [b]what you were doing[/b] and [b]whether you had rewound[/b], and attach the log file:
 [code]C:\Users\<your username>\AppData\LocalLow\Questing Goose Studio\Probably Stolen\PSTools.log[/code]
-
-You can also open a [url=https://github.com/MeadalFlute/ProbablyStolenTools/issues]GitHub issue[/url]. Source and AGENT.md are public for adaptation.
-
+This mod has been in development since the Open Beta, so it keeps its own log file; for the same debugging you usually also need the game's own player.log.
+With a log, the cause can almost always be pinpointed. You can also file a [url=https://github.com/MeadalFlute/ProbablyStolenTools/issues]GitHub Issue[/url].
 [hr][/hr]
-
-[b]If QuickSL helps you out, a like and a favourite go a long way — they help other players find it too.[/b]
-
-[b]Happy trading.[/b]
+[b]If it helps you, a like and a favourite go a long way — they help more players find it too.[/b]
+[b]Have a smooth shift.[/b]

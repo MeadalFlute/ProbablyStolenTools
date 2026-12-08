@@ -7,7 +7,7 @@ namespace ProbablyStolenTools
         private float _stableSince = -1;
         // CLOSED keeps the native shutter lock until the next morning.
         internal static bool ShutterReady(int state, int locks) =>
-            state >= 0 && state <= 2 && (state == 0 || locks == 0);
+            state >= 0 && state <= 2 && (locks == 0 || state == 0 && locks == 1);
         internal void Leave() { Outside = true; CancelPending(); }
         internal void Return()
         {

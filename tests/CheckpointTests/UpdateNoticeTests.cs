@@ -15,16 +15,20 @@ internal static class UpdateNoticeTests
             check(!schedule.Due(notice, "0.9.7", true, 9));
             check(new UpdateNoticeSchedule().Acknowledged(notice, notice));
         });
-        test("split announcement explains independent ownership migration and shared panel in both languages", () =>
+        test("update announcement covers the rewind brief and the toolbox move in both languages", () =>
         {
             foreach (string text in new[] { UpdateNoticeContent.DetailsChinese, UpdateNoticeContent.DetailsEnglish })
             {
                 var sections = UpdateNoticeContent.Sections(text);
-                check(sections.Length == 2 && sections.All(section => !section.Contains("\n\n")));
-                check(text.Contains("QuickSL") && text.Contains("shift.toolbox"));
+                check(sections.Length == 5 && sections.All(section => !section.Contains("\n\n")));
+                check(text.Contains("QuickSL") && text.Contains("0.46D") && text.Contains("1.0.1.2"));
             }
-            check(UpdateNoticeContent.SummaryChinese.Contains("Shift工具箱") && UpdateNoticeContent.SummaryEnglish.Contains("Shift Toolbox"));
-            check(UpdateNoticeContent.DetailsChinese.Contains("只读导入") && UpdateNoticeContent.DetailsEnglish.Contains("without changing"));
+            check(UpdateNoticeContent.SummaryChinese.Contains("闭店回溯") && UpdateNoticeContent.SummaryChinese.Contains("独立工具箱")
+                && UpdateNoticeContent.SummaryChinese.Contains("Beta") && UpdateNoticeContent.SummaryChinese.Contains("灯牌"));
+            check(UpdateNoticeContent.SummaryEnglish.Contains("Shutter") && UpdateNoticeContent.SummaryEnglish.Contains("toolbox")
+                && UpdateNoticeContent.SummaryEnglish.Contains("Beta") && UpdateNoticeContent.SummaryEnglish.Contains("signboard"));
+            check(UpdateNoticeContent.DetailsChinese.Contains("卷帘门") && UpdateNoticeContent.DetailsEnglish.Contains("shutter"));
+            check(UpdateNoticeContent.DetailsChinese.Contains("Shift 工具箱") && UpdateNoticeContent.DetailsEnglish.Contains("Shift Toolbox"));
         });
         test("notice progress fills and clamps outside its eight-second lifetime", () =>
         {

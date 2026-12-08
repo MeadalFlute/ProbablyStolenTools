@@ -21,7 +21,7 @@ namespace ProbablyStolenTools
 #endif
     {
         public const string Guid = "dsh.probablystolen.tools";
-        public const string Version = "1.0.5";
+        public const string Version = "1.1.0";
 
         internal static ModLogger LogSource;
         internal static Plugin Instance;

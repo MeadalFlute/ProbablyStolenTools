@@ -114,7 +114,7 @@ internal static class CheckpointDayTests
         test("closed return allows persistent native shutter lock but opening transitions remain blocked", () =>
         {
             check(CheckpointReturnGate.ShutterReady(0, 1));
-            check(CheckpointReturnGate.ShutterReady(0, 2));
+            check(!CheckpointReturnGate.ShutterReady(0, 2));
             check(!CheckpointReturnGate.ShutterReady(1, 1));
             check(!CheckpointReturnGate.ShutterReady(2, 1));
             check(CheckpointReturnGate.ShutterReady(1, 0));

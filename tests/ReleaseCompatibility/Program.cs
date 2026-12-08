@@ -215,6 +215,28 @@ if (tweenExtensions.GetMethod("Goto", new[] { tweenType, typeof(float), typeof(b
     || tweenExtensions.GetMethod("IsPlaying", new[] { tweenType }) == null)
     throw new Exception("Customer tween seek/probe contract changed.");
 Console.WriteLine("PASS customer original-path cursor and callback suppression contracts");
+var waitAndDo = game.GetType("MetaHelper", true).GetMethod("WaitAndDo", new[] { typeof(float), typeof(Action) });
+if (waitAndDo == null || !waitAndDo.IsStatic || waitAndDo.ReturnType != typeof(System.Collections.IEnumerator))
+    throw new Exception("Native WaitAndDo timing/signature contract changed.");
+Console.WriteLine("PASS native WaitAndDo callback and delay signature");
+var cancellationFor = mod.GetType("ProbablyStolenTools.CustomerCheckpoint", true)
+    .GetMethod("DialogueCancellationFor", BindingFlags.Static | BindingFlags.NonPublic);
+foreach (var (owner, group) in new[] { ("DialogUIManager", "ShopDialogue"), ("DialoguePhoneUIManager", "PhoneDialogue") })
+{
+    var methods = game.GetType(owner, true).GetNestedTypes(BindingFlags.Public | BindingFlags.NonPublic)
+        .SelectMany(type => type.GetMethods(BindingFlags.Instance | BindingFlags.Static
+            | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)).ToArray();
+    void CheckCallback(string name, string expected)
+    {
+        var matches = methods.Where(method => method.Name.StartsWith("<" + name + ">b__", StringComparison.Ordinal)).ToArray();
+        if (matches.Length == 0 || matches.Any(method => cancellationFor.Invoke(null, new object[] { method }).ToString() != expected))
+            throw new Exception($"Unexpected native cancellation group: {owner}.{name} should be {expected}.");
+    }
+    CheckCallback("ScheduleFlow", group);
+    CheckCallback("OnCurrentTextDisplayed", "None");
+    CheckCallback("CurrentClientLeave", "None");
+}
+Console.WriteLine("PASS native shop and phone flow callback classification; end actions and departures remain tracked independently");
 var multiSelect = game.GetType("ItemMultiSelectHandler", true);
 foreach (string property in new[] { "HasSelection", "IsGroupDragging" })
     if (multiSelect.GetProperty(property)?.PropertyType != typeof(bool))
@@ -239,7 +261,7 @@ var manifest = XDocument.Load(args[2]).Root;
 if ((string)plugin.GetField("Version").GetRawConstantValue() != manifest.Element("ModVersion").Value)
     throw new Exception("Main DLL version does not match the selected branch manifest.");
 var declaredVersions = manifest.Element("GameVersions").Elements("Version").Select(e => e.Value).ToArray();
-if (declaredVersions.Length == 0 || declaredVersions.Any(v => v != "0.46D" && v != "1.0.0.16")
+if (declaredVersions.Length == 0 || declaredVersions.Any(v => v != "0.46D" && v != "1.0.1.2")
     || manifest.Element("GameVersions").Elements("GameVersion").Any())
     throw new Exception("Supported versions must use the native <Version> schema.");
 object[] parserArgs = { Path.GetDirectoryName(Path.GetFullPath(args[2])), null };
@@ -257,6 +279,29 @@ if (!description.Contains("实时快速SL") || !description.Contains("English") 
     throw new Exception("Native description must retain both Chinese and English text.");
 Console.WriteLine("PASS native manifest parser: QuickSL display, stable ID, bilingual description and versions "
     + string.Join(", ", declaredVersions));
+// Only the supported legacy build can skip this beta contract.
+if (game.ManifestModule.ModuleVersionId == new Guid("911508a6-e0eb-4cc0-91e8-e14b16ea28d7"))
+    Console.WriteLine("SKIP beta native patch matching on 0.46D");
+else
+{
+    var checkVersion = game.GetType("ModGameVersion", true).GetMethod("Check",
+        BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null,
+        new[] { typeof(string), typeof(string) }, null)
+        ?? throw new Exception("Native ModGameVersion.Check(string, string) is missing.");
+    foreach (var (entry, target, expected) in new[]
+    {
+        ("1.0.1.2", "1.0.1.2", "Yes"),
+        ("1.0.1", "1.0.1.2", "Yes"),
+        ("1.0.1.2", "1.0.1.3", "No"),
+        ("1.0.1", "1.0.1.3", "Yes"),
+    })
+    {
+        var actual = checkVersion.Invoke(null, new object[] { entry, target })?.ToString();
+        if (actual != expected)
+            throw new Exception($"Native version match {entry} vs {target}: expected {expected}, got {actual}.");
+    }
+    Console.WriteLine("PASS beta native patch matching: precise 1.0.1.2 excludes 1.0.1.3; prefix 1.0.1 accepts both");
+}
 var shippedDlls = manifest.Element("Assemblies").Elements("Assembly").Select(element =>
 {
     if (Path.GetFileName(element.Value) != element.Value || Path.GetExtension(element.Value) != ".dll")
@@ -330,6 +375,9 @@ var station = Data("StoreStation");
 var item = Data("GameItemElement");
 var cacheFields = new[] { "appliedMinX", "appliedMinY", "appliedOrientation", "appliedGridSize", "appliedFlipped", "validateLock" }
     .Select(name => item.GetType().GetField(name, dataFlags)).ToArray();
+var betaVisualCaches = new[] { "spriteModLayers", "spriteModOrder", "overlayUpdatesDeferred", "dragGhostActive" }
+    .Select(name => item.GetType().GetField(name, dataFlags)).Where(field => field != null)
+    .Select(field => (Field: field, Updated: field.FieldType == typeof(bool) ? (object)true : new List<int> { 99 })).ToArray();
 foreach (var field in cacheFields)
     field.SetValue(item, field.FieldType == typeof(bool) ? (object)false : 16);
 var unitProperty = item.GetType().GetProperty("unitCount");
@@ -439,6 +487,8 @@ try
         field.SetValue(shape, field.FieldType == typeof(bool) ? (object)false : 99);
     foreach (var field in cacheFields)
         field.SetValue(item, field.FieldType == typeof(bool) ? (object)true : 99);
+    foreach (var cache in betaVisualCaches)
+        cache.Field.SetValue(item, cache.Updated);
     itemArray.SetValue(null, 1);
     itemArray.SetValue(items[0], 2);
     itemArray.SetValue(null, 3);
@@ -454,6 +504,9 @@ try
     foreach (var field in cacheFields)
         if (!Equals(field.GetValue(item), field.FieldType == typeof(bool) ? (object)true : 99))
             throw new Exception("Native layout cache was incorrectly rewound: " + field.Name);
+    foreach (var cache in betaVisualCaches)
+        if (!Equals(cache.Field.GetValue(item), cache.Updated))
+            throw new Exception("Beta renderer cache was incorrectly rewound: " + cache.Field.Name);
     if (!ReferenceEquals(shapeProperty.GetValue(item), shape))
         throw new Exception("Actual item modifiedShape identity was not restored.");
     for (int i = 0; i < shapeFields.Length; i++)
@@ -900,6 +953,9 @@ try
         .MakeGenericMethod(game.GetType("GameItem", true), game.GetType("GameInventory", true), game.GetType("SlotMarker", true));
     var neverInvokeInventoryCallback = Delegate.CreateDelegate(inventoryCallback.FieldType, inventoryThrowMethod);
     var inventoryDict = game.GetType("TagSystem", true).GetField("<dict>k__BackingField", dataFlags);
+    var searchItem = boundaryGrid.GetType().GetField("slotSearchItem", dataFlags);
+    var searchAdmitted = boundaryGrid.GetType().GetField("slotSearchAdmitted", dataFlags);
+    var searchReachedHooks = boundaryGrid.GetType().GetField("slotSearchReachedHooks", dataFlags);
     for (int iteration = 0; iteration < 30; iteration++)
     {
         foreach (var pair in new[] { (Target: boundaryGrid, Fields: gridFields), (Target: boundarySlot, Fields: slotFields) })
@@ -923,6 +979,9 @@ try
         foreach (string name in new[] { "_lastShapeWidth", "_lastShapeHeight", "_lastShapeHash" })
             boundaryGrid.GetType().GetField(name, dataFlags).SetValue(boundaryGrid, 71);
         boundaryGrid.GetType().GetField("_lastRenderDynamicBackground", dataFlags).SetValue(boundaryGrid, true);
+        searchItem?.SetValue(boundaryGrid, boundaryItems[1]);
+        searchAdmitted?.SetValue(boundaryGrid, true);
+        searchReachedHooks?.SetValue(boundaryGrid, true);
         boundarySlot.GetType().GetField("validateLock", dataFlags).SetValue(boundarySlot, true);
         boundaryList.Clear();
         for (int i = 0; i < 12; i++) boundaryList.Add(boundaryItems[1]);
@@ -939,6 +998,8 @@ try
             || !ReferenceEquals(inventoryDict.GetValue(boundaryGrid), boundaryTagMap)
             || !ReferenceEquals(inventoryDict.GetValue(boundarySlot), boundaryTagMap)
             || inventoryCallback.GetValue(boundaryGrid) != null || inventoryCallback.GetValue(boundarySlot) != null
+            || searchItem?.GetValue(boundaryGrid) != null
+            || searchAdmitted?.GetValue(boundaryGrid) is true || searchReachedHooks?.GetValue(boundaryGrid) is true
             || ((System.Collections.ICollection)graphType.GetMethod("Differences", dataFlags)
                 .Invoke(boundaryGraph, new object[] { 12 })).Count != 0)
             throw new Exception("Native inventory writer lost inherited fields, list storage, aliases or runtime state, mask=" + mask);

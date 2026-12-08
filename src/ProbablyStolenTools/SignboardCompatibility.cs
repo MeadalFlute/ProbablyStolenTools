@@ -11,12 +11,6 @@ namespace ProbablyStolenTools
     internal sealed class SignboardCompatibility
     {
         private const string ModId = "PawnshopBillboards";
-        // Verified builds skip the advisory. Other builds can still use the same contract.
-        private static readonly Guid[] VerifiedBuilds =
-        {
-            new("6a02d0ff-61d7-49db-9895-fe09c04b5741"), // 1.0.48
-            new("28cc8158-ece9-42e5-bbcb-29a4eb8fa7d2")  // 1.0.54
-        };
         private static Assembly _noticeAssembly;
         private static bool _noticeShown;
         private static readonly HashSet<string> CaptureWaits = new();
@@ -133,13 +127,12 @@ namespace ProbablyStolenTools
                 ?? throw new InvalidOperationException("Proper Signboards hanging inventory is not initialized; retry after entering the shop.");
         }
 
-        private static bool IsVerified(Assembly assembly)
-            => Array.IndexOf(VerifiedBuilds, assembly.ManifestModule.ModuleVersionId) >= 0;
-
         internal static void Tick()
         {
             var assembly = ActiveAssembly;
-            if (assembly == null) return;
+            // An updated build can use the adapter as long as its contract matches.
+            // The version advisory lives in Settings; only a failed probe needs a popup.
+            if (assembly == null || Api.Prepare(assembly)) return;
             if (!ReferenceEquals(_noticeAssembly, assembly))
             {
                 _noticeAssembly = assembly;
@@ -147,17 +140,12 @@ namespace ProbablyStolenTools
                 _noticeRetryAt = 0;
             }
             if (_noticeShown) return;
-            bool usable = Api.Prepare(assembly);
-            if (usable && IsVerified(assembly)) return;
             float now = UnityEngine.Time.unscaledTime;
             if (Plugin.Store() == null || now < _noticeRetryAt) return;
             _noticeRetryAt = now + 1f;
-            _noticeShown = CompatibilityNotice.Show(usable ? InspectionLocale.Text(
-                "灯牌兼容补丁为旧版「更合理的灯牌」制作，当前版本仍会尝试兼容。\n若遇到异常，请在 QuickSL 设置 → 兼容性中手动禁用补丁。",
-                "The Proper Signboards patch was made for older versions and still tries to work with this version.\nIf you run into a bug, disable it manually in QuickSL Settings → Compatibility.")
-                : InspectionLocale.Text(
-                    "「更合理的灯牌」当前版本缺少此补丁所需的数据或接口，无法应用灯牌兼容补丁。\n普通节点和原版存档仍可用。",
-                    "This build of Proper Signboards does not provide the data or interfaces required by the patch.\nRegular checkpoints and native saves still work."));
+            _noticeShown = CompatibilityNotice.Show(InspectionLocale.Text(
+                "「更合理的灯牌」当前版本缺少此补丁所需的数据或接口，无法应用灯牌兼容补丁。\n普通节点和原版存档仍可用。",
+                "This build of Proper Signboards does not provide the data or interfaces required by the patch.\nRegular checkpoints and native saves still work."));
         }
 
         internal static SignboardCompatibility Capture(PlayerStore store)

@@ -1,13 +1,21 @@
 # Probably Stolen Tools — 交接文档
 
-## 当前工作区（2026-12-01）
+## 当前工作区（2026-12-08）
 
-以 `D:\Program\GameProject\ProbablyStolen\ProbablyStolenMod` 为 QuickSL 仓库根目录。Git、构建和测试从本目录运行；开发线是 `main` 的 QuickSL 拆分线（本地 1.0.5，起自 1.0.0），`Full` 保留 0.9.10 完整版。下文较早的部署、候选、路径和验收数字仅作历史记录。
+以 `D:\Program\GameProject\ProbablyStolen\ProbablyStolenMod` 为 QuickSL 仓库根目录。Git、构建和测试从本目录运行；开发线是 `main` 的 QuickSL 拆分线（本地 1.0.11，起自 1.0.0），`Full` 保留 0.9.10 完整版。下文较早的部署、候选、路径和验收数字仅作历史记录。
 
 - `../ShiftToolbox/` 是独立 Shift 工具箱仓库；QuickSL 不依赖它来构建，联调时给 `scripts/Test-SplitMono.ps1` 显式传 `-ToolboxDll`。`../ProbablyStolenMod-beta-generic/` 是旧 beta 通用线的独立仓库；本仓库的 beta 与通用 manifest 在 `release/beta/`、`release/universal/`。`../ProbablyStolenWorkshopUploader/` 与 `../ProbablyStolenSmartArrange/` 是其他项目。
 - 对外或跨项目交流材料（审查、回执、交接）放在 `D:\Program\GameProject\ProbablyStolen\Signboard`（`../Signboard/`）；已提交的历史研究仍从 `research/` 查找。此仓库生成物进 `out/`，布局生成器和部署脚本分别在本仓库 `tools/`、`scripts/`；共享的旧产物和 SteamCMD 分别在 `../out/`、`../tools/`。
 - 本机游戏目录由 `src/ProbablyStolenTools/local.props` 指定，当前为 `E:\SteamLibrary\steamapps\common\Probably Stolen`；11 月 29 日闭店问题会话实际运行 **0.46D**。游戏日志在 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`：同次会话先配对 `PSTools.log`、`Player.log` 与 `GameLog_*.txt`；工坊订阅副本与 `Mods/ProbablyStolenTools/` 本地副本需分别核对。
-- 2026-12-01 **1.0.5 已推送并发布**：`main` `f3cb45c..2ec1aa4`，annotated tag `v1.0.5`（`8c7d3844…`），GitHub Release `releases/tag/v1.0.5`（正式版，非 pre-release）。资产 `ProbablyStolenTools.zip` 572421 bytes / `8F6DC148…`，GitHub 回读 digest 与本地一致；ZIP 根目录含 `LICENSE`，`ProbablyStolenTools/` 仍为四个可加载文件。构建来源干净提交 `2ec1aa4`，`provenance.json` 记 `BuildDirty=false`。**发布件主 DLL `6D3EB45D…` 与本地候选 `58CF117B…` 不同**，仅差 PE 头与内嵌提交号，无代码差异；安装目录仍是候选件，正式件以 ZIP 为准。本地候选记录 `out/full-release-deploy-20261201-201940/deployment.json`（主 DLL `58CF117B…`）。未推送工坊。
+- 2026-12-08 **1.0.11 已本地部署**：本机 Steam `open_beta` build `27211094`，游戏 **1.0.1.2**，程序集 MVID `08d70b0d-4e1e-445b-925f-c588438dfaca`，替换旧 Beta 1.0.0.16；保留 0.46D 的精确 profile。调整新版官方保护名单及原生库存、物品字段分类。Beta 单表和两版合并表在 `out/20261208-beta-refresh/`。Beta Mono 离线与官方扫描通过，待进游戏实测。部署 `out/full-release-deploy-20261208-185828/deployment.json`，主 DLL `F4823ACB…`、helper `5A7601E8…`，168 个存档目录文件未变。审查与发布交接 `../Signboard/2026-12-08-quicksl-1.0.11-beta-review.md`，玩家更新说明 `docs/workshop/update_notes_since_1.0.5.bbcode`。未推送或发布。
+- 1.0.11 的官方 API 核对见 `../Signboard/2026-12-08-quicksl-beta-api-audit.md`：保护类型 `GunModPlacements` 是全局配件规则表，不进入周目快照；原版配件槽、物品及已有委托正常恢复。停放中的隐藏储藏柜从现有 `EmporiumEntry` 根可达；本机 Beta 离线定向验证通过，未发现需要再改的接口。
+- 1.0.11 独立审查回执见 `../Signboard/2026-12-08-quicksl-beta-api-audit-followup.md`。原生版本匹配、已加载 Mono 表的储藏点字段、配件与隐藏储藏柜对象图均已纳入可重跑回归；版本、产物哈希和命令见 `research/2026-12-08-quicksl-beta-api-evidence.md`。实际通用包双 DLL 通过 45 项契约、21 组 Beta Mono 夹具，官方扫描仅 `files`（4,358 方法）；仍待实机。本轮仅补测试与文档，部署保持 1.0.11。
+- 2026-12-08 **1.0.10 已被 1.0.11 替换**：适配酿酒拓展（`brewing_expansion`）「流年」的两处库存，回溯只捕获其继承的原版库存字段，模组私有状态保持原样。工坊 3.6.8.7 实际 DLL 的 0.46D Mono 离线夹具复现旧版遗漏柜内物品，新版三轮恢复通过；贴图和拖放待实机确认。审查 `../Signboard/2026-12-08-quicksl-1.0.10-liunian-review.md`；历史部署 `out/full-release-deploy-20261208-183333/deployment.json`，主 DLL `0341C481…`，双版本 helper `051D390E…`。
+- 2026-12-06 **1.0.9 已被 1.0.10 替换**：灯牌版本更新但必需接口仍匹配时继续应用补丁，不弹旧版提示；说明及手动禁用保留在设置「兼容性」，探测失败仍提示。用本机工坊灯牌 1.0.63 在游戏 Mono 离线夹具验证。审查 `../Signboard/2026-12-06-quicksl-1.0.9-signboard-review.md`；历史部署 `out/full-release-deploy-20261206-003054/deployment.json`，主 DLL `615D7448…`，双版本 helper `051D390E…`，145 个存档目录文件未变。未启动游戏或发布。
+- 2026-12-04 **1.0.8 已被 1.0.9 替换**：按审查补齐闭店门锁诊断、F9 拒绝日志与卷帘门边界用例。关稳后锁值超过 1 会报告实际数值，保留保护，不自动改锁；顾客视图缺失会单独提示。审查回执 `../Signboard/2026-12-04-quicksl-1.0.8-review-followup.md`；历史部署 `out/full-release-deploy-20261204-002556/deployment.json`，主 DLL `86B7C28B…`。
+- 2026-12-03 **1.0.7 已被 1.0.8 替换**：把自动闭店建点与门锁判断分开，修正电话协程注销记账和闭店过期检查。12 月 3 日 15:17–19:22 的 0.46D 实机会话确认 5 个自动闭店节点、6 个返店节点、2 次同阶段闭店回溯；关门时按 F9 和电话清理分支仍缺少实机覆盖。审查见 `../Signboard/2026-12-03-quicksl-1.0.7-review-ds.md`；历史部署 `out/full-release-deploy-20261203-151223/deployment.json`，主 DLL `4DD898EB…`。
+- 2026-12-03 **1.0.6 已被 1.0.7 替换**：加入闭店过期回调记账清理，但检查入口误挂在顾客到达事件，已由 1.0.7 修正；恢复顾客时在界面刷新后补写已捕获的原生立绘状态，并记录可见性异常。未复现 Steam 报告的第三方立绘丢失。审查见 `../Signboard/2026-12-03-quicksl-1.0.6-review.md`；历史部署记录 `out/full-release-deploy-20261203-142115/deployment.json`，主 DLL `9A76B95C…`。
+- 2026-12-01 **1.0.5 已推送并发布**：`main` `f3cb45c..2ec1aa4`，annotated tag `v1.0.5`（`8c7d3844…`），GitHub Release `releases/tag/v1.0.5`（正式版，非 pre-release）。资产 `ProbablyStolenTools.zip` 572421 bytes / `8F6DC148…`，GitHub 回读 digest 与本地一致；ZIP 根目录含 `LICENSE`，`ProbablyStolenTools/` 仍为四个可加载文件。构建来源干净提交 `2ec1aa4`，`provenance.json` 记 `BuildDirty=false`。**发布件主 DLL `6D3EB45D…` 与本地候选 `58CF117B…` 不同**，仅差 PE 头与内嵌提交号，无代码差异；该版候选安装已被 1.0.6 替换，1.0.5 正式件以 ZIP 为准。历史部署记录 `out/full-release-deploy-20261201-201940/deployment.json`。未推送工坊。
 - 2026-12-01 **1.0.5 本地候选与审查**：夜行地点查询出错时只停用夜行隐藏并记录一次日志，面板及回溯热键继续工作。审查回执见 `../Signboard/2026-12-01-quicksl-1.0.5-review-followup.md`，DS 复核附录在 `../Signboard/2026-12-01-quicksl-1.0.4-review-ds.md` 末尾。
 - 1.0.4 本地部署已被替换：稳定早市可直接恢复已保留的营业或闭店内存节点，无需先开门。01 日 20:14 的 0.46D 实机日志确认早市直达营业顾客节点；闭店目标仍只有离线覆盖。累计审查从 `v1.0.1` 开始，见 `../Signboard/2026-12-01-quicksl-1.0.4-review.md`。历史包 `out/quicksl-1.0.4-universal/ProbablyStolenTools/`，记录 `out/full-release-deploy-20261201-195843/deployment.json`。
 - 2026-12-01 的 1.0.3 本地部署已被替换。该版改为灯牌更新后若必需接口仍匹配，默认继续尝试兼容；未核查的构建提示可手动禁用。开关位于设置末尾「兼容性」，配置键 `Compatibility.DisableSignboardPatch`。历史包 `out/quicksl-1.0.3-universal/ProbablyStolenTools/`，部署记录 `out/full-release-deploy-20261201-145002/deployment.json`。分轮审查见 `../Signboard/2026-12-01-quicksl-signboard-forward-compat-review.md`。
@@ -22,7 +30,7 @@
 > 完整版停在 0.9.10，保留为分支 `Full`（含工坊 0.9.9-h2 提交记录）；拆分线自 1.0.0 起，
 > 规则：工坊推送后中间位+1、小版本归零，本地每轮小版本+1，GitHub release 与工坊推送同步发布，
 > 便于玩家回退。统一交接与哈希：`research/2026-11-27-split-window-settings-handoff.md`。
-> 兼容目标为 0.46D 与 beta 1.0.0.16；通用包 helper 为双版本合并表，勿用单版本表覆盖。
+> 当时的兼容目标为 0.46D 与 beta 1.0.0.16；当前版本以上方记录为准。通用包 helper 为双版本合并表，勿用单版本表覆盖。
 
 > 2026-11-27 10:39 **1.0.0 GitHub 预发布**：`main` 由 `aee6915` 快进到 `90f0fe9`（拆分提交
 > `2d40284` + 版本提交 `90f0fe9`），新分支 `Full`=`aee6915` 保存完整版 0.9.10；标签 `v1.0.0`
@@ -195,7 +203,7 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 # 部署（必须先关闭游戏）
 .\scripts\Deploy-FullRelease.ps1
 
-# 切到 beta 1.0.0.16 时，用该游戏目录做单版本验证
+# 切到 beta 1.0.1.2 时，用该游戏目录做单版本验证
 .\scripts\Test-StaticLayouts.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml
 .\scripts\Deploy-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml
 
@@ -221,7 +229,7 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 - 每轮实际改动 Mod 后，末位加 1，再构建、运行适用测试并部署到本机；在 `../Signboard/` 准备代码审查说明，记录复现、改动边界、验证结果、部署哈希及实机待验项。纯文档整理、复核与重跑测试不单独升版。
 - 本机部署与正式发布分别记录；发工坊时升中间位、末位归零，并同步 GitHub Release。推送前重新构建、测试、部署并正常 `push`（不 force）。
 - 推送使用用户临时 token，不写入文件、日志或命令历史。
-- `release/manifest.xml` 只声明稳定游戏 0.46D；`release/beta/manifest.xml` 只声明 beta 1.0.0.16；`release/universal/manifest.xml` 声明两版。三个 ModVersion 必须与 Plugin.Version 一起更新。不能仅改 manifest 宣称新版本兼容。
+- `release/manifest.xml` 只声明稳定游戏 0.46D；`release/beta/manifest.xml` 只声明 beta 1.0.1.2；`release/universal/manifest.xml` 声明两版。三个 ModVersion 必须与 Plugin.Version 一起更新。不能仅改 manifest 宣称新版本兼容。
 - 用干净源码执行 `scripts/Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml` 构建 beta 包。通用包改用 universal manifest 并传 `-AdditionalLayoutPaths "<另一版原始helper>"`；离线合并和逐版本等价验证后，扫描实际合并产物。每包 Mod 目录仍仅主 DLL、一个 helper、manifest、preview（`Deploy-FullRelease.ps1` 按恰好四个文件校验），压缩包根目录另附 `LICENSE`；正式包和工具包均拒绝 dirty 源码，保留源码提交/哈希/包体记录。`Deploy-FullRelease.ps1 -GameDir ... -PackageDirectory "<包目录>"` 验证当前分支 profile/扫描后部署。不能以 beta 通过代替两版实机验收。
 
 ---

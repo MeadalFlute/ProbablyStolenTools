@@ -31,7 +31,7 @@ namespace ProbablyStolenTools
         private static int _morningAttemptDay = -1;
         private static Snapshot _active;
         internal static Snapshot ClosedNode { get; private set; }
-        private static bool _closeArmed;
+        private static bool _closeCapturePending; // Schedules an automatic node; never a restore guard.
         private static readonly CheckpointReturnGate ReturnGate = new();
         private static bool _outside => ReturnGate.Outside;
         private static float _arrivedAt;
@@ -39,12 +39,10 @@ namespace ProbablyStolenTools
         private static long _nextId;
         private static readonly Dictionary<IntPtr, GameItemElement> RetainedItems = new();
         private static readonly Dictionary<IntPtr, GameItemElement> Deleted = new();
-        private static readonly HashSet<long> PendingCallbacks = new();
-        private static readonly HashSet<long> DialogueCallbacks = new();
+        private static readonly CheckpointCallbackTracker PendingCallbacks = new();
         private static bool _armed;
         private static bool _faulted;
         private static long _epoch;
-        private static long _callbackId;
         private static Snapshot _visualProbe;
         private static int _visualProbeFrame;
         private static long _visualProbeEpoch;
@@ -197,14 +195,23 @@ namespace ProbablyStolenTools
                 var probe = _visualProbe;
                 _visualProbe = null;
                 if (_visualProbeEpoch == _epoch && ReferenceEquals(probe, _active))
+                {
                     probe.Customer.Log(probe.Id, "next-frame");
+                    var store = Plugin.Store();
+                    if (probe.Client != IntPtr.Zero && Ptr(store?.currentClientInstance) == probe.Client
+                        && store.isClientArrived && StoreClientMono.Instance?.IsMoving() == false)
+                        probe.Customer.ReportMissingPortrait(probe.Id, "next-frame");
+                }
             }
             if (!Enabled && (History.Items.Count > 0 || Abandoned.Count > 0 || ClosedNode?.Graph != null))
                 Clear("已禁用");
+#if MONO
+            if (Enabled && !Rewind.Restoring && !Rewind.Settling) ReleaseOverdueClosedCallbacks();
+#endif
             if (!AutoCapture)
             {
                 _armed = false;
-                _closeArmed = false;
+                _closeCapturePending = false;
                 _captureSince = _settledSince = 0;
                 ReturnGate.CancelPending();
                 SettleLog.Reset();
@@ -218,7 +225,7 @@ namespace ProbablyStolenTools
                 _nextCapturePoll = Time.unscaledTime + 0.1f;
                 TryCapture();
             }
-            if (_closeArmed) TryCaptureClosed();
+            if (_closeCapturePending) TryCaptureClosed();
             ShutterWatchdog();
         }
 
@@ -295,7 +302,7 @@ namespace ProbablyStolenTools
                 if (History.Items.Count > 0) EventLog.Write(context);
                 else EventLog.Debug(context);
                 ++_epoch;
-                PendingCallbacks.Clear(); DialogueCallbacks.Clear();
+                PendingCallbacks.Clear();
                 if (nextDay)
                 {
                     // Sleeping after a rewind creates a new timeline, not a second copy of tomorrow.
@@ -307,7 +314,7 @@ namespace ProbablyStolenTools
                     RebuildRetainedItems();
                     _active = null;
                     _armed = false;
-                    _closeArmed = false;
+                    _closeCapturePending = false;
                     _captureSince = 0;
                     _settledSince = 0;
                     ReturnGate.CancelPending();
@@ -354,7 +361,7 @@ namespace ProbablyStolenTools
             Observe();
             _active = null;
             _armed = false;
-            _closeArmed = AutoCapture;
+            _closeCapturePending = AutoCapture;
             _closeAfter = Time.unscaledTime + 1f;
             _settledSince = 0;
         }
@@ -365,7 +372,7 @@ namespace ProbablyStolenTools
             if (Plugin.CfgKeepPreviousDay?.Value == true && !_faulted)
             {
                 _armed = false;
-                _closeArmed = false;
+                _closeCapturePending = false;
                 EventLog.Write($"[Customer] LEFT SHOP nodes={History.Items.Count} retained; restore suspended until return");
             }
             else Clear("已离店");
@@ -395,7 +402,7 @@ namespace ProbablyStolenTools
             var dialog = DialogUIManager.Instance;
             bool settled = !_faulted && !Rewind.Restoring && !Rewind.Settling && store != null
                 && (int)store.storeState >= 0 && (int)store.storeState <= 2
-                && ui != null && !ui.isShootingMode && !_closeArmed
+                && ui != null && !ui.isShootingMode
                 && ui.blackscreen?.gameObject.activeSelf != true
                 && MainMenuUIController.Instance == null && !StoreUIManager.IsAnyTyping()
                 && dialog != null && dialog.currentDialog == null && dialog.isConversationActiveFlag == 0
@@ -404,7 +411,7 @@ namespace ProbablyStolenTools
                 && CheckpointReturnGate.ShutterReady((int)store.storeState, store.lockShutterButtonFlag)
                 && store.playerLocation == PlayerStore.PlayerLocation.IN_STORE
                 && (StoreClientMono.Instance != null ? !StoreClientMono.Instance.IsMoving() : store.currentClientInstance == null)
-                && ShopPhaseVisual.IsSettled()
+                && ShopPhaseVisual.IsSettled(requireClosed: store.storeState == PlayerStore.StoreState.CLOSED)
                 && !ItemInteractionBusy() && !GameFields.PhoneBusy(PhoneUIManager.Instance);
 #if MONO
             settled &= !SaveManager.IsDecoding && !CurrentConverterHelper.isNightCycle
@@ -418,10 +425,11 @@ namespace ProbablyStolenTools
             {
                 _returnNextLog = Time.unscaledTime + 5f;
                 string reason = $"state={store?.storeState} lock={store?.lockShutterButtonFlag} location={store?.playerLocation}"
-                    + $" faulted={_faulted} restoring={Rewind.Restoring} settling={Rewind.Settling} closeArmed={_closeArmed}"
+                    + $" faulted={_faulted} restoring={Rewind.Restoring} settling={Rewind.Settling} closeCapturePending={_closeCapturePending}"
                     + $" black={ui?.blackscreen?.gameObject.activeSelf} typing={StoreUIManager.IsAnyTyping()} menu={MainMenuUIController.Instance != null}"
                     + $" dialog={dialog?.currentDialog != null}/{dialog?.isConversationActiveFlag}/{dialog?.isWaitingForManualAdvance}"
-                    + $" callbacks={PendingCallbacks.Count} moving={StoreClientMono.Instance?.IsMoving()} shutter={ShopPhaseVisual.IsSettled()}"
+                    + $" callbacks={PendingCallbacks.Count} moving={StoreClientMono.Instance?.IsMoving()} shutter="
+                    + (store == null ? "noStore" : CurrentShutterBoundary(store).ToString())
                     + $" items={ItemInteractionBusy()} phone={GameFields.PhoneBusy(PhoneUIManager.Instance)}";
 #if MONO
                 reason += $" decoding={SaveManager.IsDecoding} night={CurrentConverterHelper.isNightCycle}"
@@ -443,7 +451,6 @@ namespace ProbablyStolenTools
             SnapshotFieldReader.ClearCache();
             ClosedNode = null;
             PendingCallbacks.Clear();
-            DialogueCallbacks.Clear();
             Boundary.Reset();
             ++_epoch;
         }
@@ -481,14 +488,13 @@ namespace ProbablyStolenTools
             Deleted.Clear();
             _active = null;
             _armed = false;
-            _closeArmed = false;
+            _closeCapturePending = false;
             _closeAfter = 0;
             _settledSince = 0;
             ReturnGate.Reset();
             _faulted = false;
             ++_epoch;
             PendingCallbacks.Clear();
-            DialogueCallbacks.Clear();
             Boundary.Reset();
             ToolboxBridge.Reset();
             Status = "Waiting for a new customer";
@@ -529,27 +535,80 @@ namespace ProbablyStolenTools
 
         private static void TryCaptureClosed()
         {
-            if (!AutoCapture || !_closeArmed || _outside || _faulted || Rewind.Restoring || Time.unscaledTime < _closeAfter) return;
+            if (!AutoCapture || !_closeCapturePending || _outside || _faulted || Rewind.Restoring
+                || Rewind.Settling || Time.unscaledTime < _closeAfter) return;
             var store = Plugin.Store();
-            var dialog = DialogUIManager.Instance;
-            var mono = StoreClientMono.Instance;
-            var shutter = StoreShutterButton.Instance;
-            bool settled = store != null && (int)store.storeState == 0 && dialog != null
-                && dialog.currentDialog == null && dialog.isConversationActiveFlag == 0
-                && !dialog.isWaitingForManualAdvance && PendingCallbacks.Count == 0
-                && shutter != null && GameFields.Get<bool>(shutter, "isClosed")
-                && GameFields.Get<float>(shutter, "elapsedTime") >= GameFields.Get<float>(shutter, "duration")
-                && mono != null && !mono.IsMoving() && !store.isHandlingShootout
-                && !store.isClientBeingArrested
-                && StoreUIManager.Instance != null && !StoreUIManager.Instance.isAboutToStartMainDialog
-                && !ItemInteractionBusy()
-                && !GameFields.PhoneBusy(PhoneUIManager.Instance);
-            if (!settled || !OptionalCaptureReady(store)) { _settledSince = 0; return; }
+            if (store == null) return;
+            if (store.storeState != PlayerStore.StoreState.CLOSED) { _closeCapturePending = false; return; }
+            if (ClosedCheckpointBlocker(store) != null || !OptionalCaptureReady(store)) { _settledSince = 0; return; }
             if (_settledSince == 0) { _settledSince = Time.unscaledTime; return; }
             if (Time.unscaledTime - _settledSince < 0.5f) return;
-            _closeArmed = false;
+            _closeCapturePending = false;
             Capture(store, true);
         }
+
+        private static string ClosedCheckpointBlocker(PlayerStore store)
+        {
+            if (_outside || store.playerLocation != PlayerStore.PlayerLocation.IN_STORE) return "outside";
+            if (store.isHandlingShootout) return "shootout";
+            if (store.isClientBeingArrested) return "arrested";
+            string shutter = ShutterBlockerKey(CurrentShutterBoundary(store));
+            if (shutter != null) return shutter;
+            if (PendingCallbacks.Count != 0) return "callbacks";
+            var dialog = DialogUIManager.Instance;
+            if (dialog == null || dialog.currentDialog != null || dialog.isConversationActiveFlag != 0
+                || dialog.isWaitingForManualAdvance) return "dialogBusy";
+            // Even an empty shop snapshot captures the shared customer renderer and hierarchy.
+            var mono = StoreClientMono.Instance;
+            if (mono == null || mono.image == null) return "noClientMono";
+            if (mono.IsMoving()) return "clientMoving";
+            if (ItemInteractionBusy()) return "dragging";
+            if (GameFields.PhoneBusy(PhoneUIManager.Instance)) return "phoneBusy";
+            var ui = StoreUIManager.Instance;
+            if (ui == null) return "noUI";
+            if (ui.isShootingMode) return "shootingMode";
+            if (ui.blackscreen?.gameObject.activeSelf == true || MainMenuUIController.Instance != null) return "dayTransition";
+            if (StoreUIManager.IsAnyTyping()) return "typing";
+#if MONO
+            if (SaveManager.IsDecoding) return "dayTransition";
+            if (CurrentConverterHelper.isNightCycle) return "nightCycle";
+            if (EndOfDayUIManager.Instance?.IsOpen == true) return "nightReport";
+            if (AdvCalendarUIManager.Instance?.UIPanel?.activeSelf == true
+                || StartOfDayUIManager.Instance?.UIPanel?.activeSelf == true) return "morningReport";
+#endif
+            // The about-to-start dialogue flag can outlive its callback. The real
+            // dialogue, callbacks and shutter endpoints are checked separately.
+            return null;
+        }
+
+        private static ShutterBoundary CurrentShutterBoundary(PlayerStore store)
+            => CheckpointShutterLock.Boundary(store,
+                ShopPhaseVisual.IsSettled(requireClosed: store.storeState == PlayerStore.StoreState.CLOSED));
+
+        private static string ShutterBlockerKey(ShutterBoundary boundary) => boundary switch
+        {
+            ShutterBoundary.InMotion => "shutterInMotion",
+            ShutterBoundary.TemporaryLock => "shutterTemporaryLock",
+            ShutterBoundary.AbnormalLock => "shutterAbnormalLock",
+            _ => null
+        };
+
+        private static string CheckpointBlockerText(string key, PlayerStore store) => key switch
+        {
+            "shutterInMotion" => InspectionLocale.Text("卷帘门或挡板尚未到位", "The shutter or barrier has not reached its endpoint"),
+            "shutterTemporaryLock" => InspectionLocale.Text("当前卷帘门仍有临时锁", "The shutter is still temporarily locked"),
+            "shutterAbnormalLock" => InspectionLocale.Text(
+                $"卷帘门锁值异常（{store.lockShutterButtonFlag}）。若持续出现，请重新载入存档。",
+                $"Unexpected shutter lock count ({store.lockShutterButtonFlag}). Reload your save if it persists."),
+            "callbacks" => InspectionLocale.Text($"还有 {PendingCallbacks.Count} 个延时回调未结束",
+                $"{PendingCallbacks.Count} delayed callbacks are still pending"),
+            "dialogBusy" => InspectionLocale.Text("对话尚未结束或对话界面未就绪", "Dialogue is still active or not ready"),
+            "typing" => InspectionLocale.Text("请先结束输入", "Finish typing first"),
+            _ => BlockerText(key)
+        };
+
+        private static string CallbackBoundaryDetails() =>
+            $" callbacks={PendingCallbacks.Count}" + (PendingCallbacks.Count == 0 ? "" : " sources=[" + PendingCallbacks.Describe() + "]");
 
         private static bool IsSettled(PlayerStore store)
         {
@@ -581,7 +640,21 @@ namespace ProbablyStolenTools
             if (_faulted) { PanelNotice.Show("无法建立节点：上次恢复失败，请重新载入游戏", true); return; }
             var store = Plugin.Store();
             if (store == null) { PanelNotice.Show("无法建立节点：商店数据未就绪", true); return; }
-            if (ItemInteractionBusy())
+            bool closed = store.storeState == PlayerStore.StoreState.CLOSED;
+            if (closed)
+            {
+                string blocker = ClosedCheckpointBlocker(store);
+                if (blocker != null)
+                {
+                    EventLog.Write($"[Customer] F9 refused (closed): {blocker}"
+                        + $" currentState={(int)store.storeState} currentLock={store.lockShutterButtonFlag}"
+                        + $" shutter={CurrentShutterBoundary(store)}" + CallbackBoundaryDetails());
+                    PanelNotice.Show(InspectionLocale.Text("无法建立节点：", "Cannot create checkpoint: ")
+                        + CheckpointBlockerText(blocker, store), true);
+                    return;
+                }
+            }
+            else if (ItemInteractionBusy())
             { PanelNotice.Show("无法建立节点：正在框选或拖拽物品", true); return; }
             if (!OptionalCaptureReady(store))
             { PanelNotice.Show(InspectionLocale.Text("无法建立节点：灯牌模组尚未就绪或正在忙碌，请稍后重试；若持续出现，请重新载入。",
@@ -589,7 +662,6 @@ namespace ProbablyStolenTools
             if (Time.unscaledTime - _lastManualAt < 1.5f) return;
             _lastManualAt = Time.unscaledTime;
             Observe();
-            bool closed = (int)store.storeState == 0;
             Capture(store, closed, true);
         }
 
@@ -598,10 +670,10 @@ namespace ProbablyStolenTools
         private static int? CaptureSettledShutterLock(PlayerStore store)
         {
             var dialog = DialogUIManager.Instance;
-            bool settled = !_closeArmed
-                && (store.storeState != PlayerStore.StoreState.CLOSED || PendingCallbacks.Count == 0)
+            bool closed = store.storeState == PlayerStore.StoreState.CLOSED;
+            bool settled = (!closed || PendingCallbacks.Count == 0)
                 && dialog != null && dialog.currentDialog == null && dialog.isConversationActiveFlag == 0
-                && !dialog.isWaitingForManualAdvance && ShopPhaseVisual.IsSettled();
+                && !dialog.isWaitingForManualAdvance && ShopPhaseVisual.IsSettled(requireClosed: closed);
             return CheckpointShutterLock.SettledCount(store, settled);
         }
 
@@ -743,7 +815,6 @@ namespace ProbablyStolenTools
                 case "outside": return "当前在店外";
                 case "noUI": return "商店界面未就绪";
                 case "shootingMode": return "处于射击模式";
-                case "closeArmed": return "正在闭店";
                 case "noClientMono": return "顾客模型未就绪";
                 case "clientMoving": return "顾客正在移动";
                 case "dragging": return "正在框选或拖拽物品";
@@ -1220,7 +1291,6 @@ namespace ProbablyStolenTools
             if (_outside) blockers.Add("outside");
             if (ui == null) blockers.Add("noUI");
             else if (ui.isShootingMode) blockers.Add("shootingMode");
-            if (_closeArmed) blockers.Add("closeArmed");
             if (StoreClientMono.Instance == null) blockers.Add("noClientMono");
             else if (StoreClientMono.Instance.IsMoving()) blockers.Add("clientMoving");
             if (ItemInteractionBusy()) blockers.Add("dragging");
@@ -1246,8 +1316,9 @@ namespace ProbablyStolenTools
                     + " currentClient=0x" + currentClient.ToString("X"));
             }
             bool changingPhase = (int)store.storeState != target.StoreState || target.Day != Boundary.Day;
+            bool currentlyClosed = store.storeState == PlayerStore.StoreState.CLOSED;
             var phaseDialog = DialogUIManager.Instance;
-            if (changingPhase)
+            if (changingPhase || currentlyClosed)
             {
                 var phaseBlockers = new List<string>();
                 if (PendingCallbacks.Count != 0) phaseBlockers.Add("还有 " + PendingCallbacks.Count + " 个延时回调未结束");
@@ -1258,16 +1329,18 @@ namespace ProbablyStolenTools
                     if (phaseDialog.isConversationActiveFlag != 0) phaseBlockers.Add("对话未结束");
                     if (phaseDialog.isWaitingForManualAdvance) phaseBlockers.Add("等待手动继续对话");
                 }
-                if (!ShopPhaseVisual.IsSettled()) phaseBlockers.Add("开关门动画未结束");
-                if (!CheckpointShutterLock.SettledCount(store, settled: true).HasValue)
-                    phaseBlockers.Add(InspectionLocale.Text("当前卷帘门仍有临时锁", "The shutter is still temporarily locked"));
-                if (!target.SettledShutterLock.HasValue)
+                string shutterBlocker = ShutterBlockerKey(CurrentShutterBoundary(store));
+                if (shutterBlocker != null) phaseBlockers.Add(CheckpointBlockerText(shutterBlocker, store));
+                if (changingPhase && !target.SettledShutterLock.HasValue)
                     phaseBlockers.Add(InspectionLocale.Text("目标节点的卷帘门尚未稳定", "The shutter had not settled at this checkpoint"));
                 if (phaseBlockers.Count != 0)
                 {
                     string phaseDetail = string.Join("、", phaseBlockers);
-                    EventLog.Write("[Customer] F6 refused (phase change): " + phaseDetail);
-                    PanelNotice.Show("无法切换营业状态：\n" + string.Join("\n", phaseBlockers)
+                    EventLog.Write("[Customer] F6 refused (shutter boundary): " + phaseDetail
+                        + $" currentState={(int)store.storeState} currentLock={store.lockShutterButtonFlag}"
+                        + $" targetId={target.Id} targetState={target.StoreState} targetLock={target.SettledShutterLock?.ToString() ?? "unset"}"
+                        + CallbackBoundaryDetails());
+                    PanelNotice.Show((changingPhase ? "无法切换营业状态：\n" : "无法回溯：\n") + string.Join("\n", phaseBlockers)
                         + "\n详情请查看日志（设置中的“查看日志”）", true);
                     return;
                 }
@@ -1383,7 +1456,6 @@ namespace ProbablyStolenTools
 #endif
                 ++_epoch;
                 PendingCallbacks.Clear();
-                DialogueCallbacks.Clear();
                 var dialog = DialogUIManager.Instance;
                 dialog.StopAllTrackedDialogueCoroutines();
                 GameFields.Set(dialog, "conversationEpoch", GameFields.Get<int>(dialog, "conversationEpoch") + 1);
@@ -1484,6 +1556,7 @@ namespace ProbablyStolenTools
                 phase = "reconcile-transforms";
                 foreach (var view in target.Visuals) view.RestoreTransforms();
                 target.Customer.RestoreTransforms();
+                target.Customer.RestoreRenderer();
                 tReconcile = timing.ElapsedMilliseconds;
                 phase = "final-verify";
                 diff = target.Graph.VerifyReconciliation(reconciliation, () =>
@@ -1495,6 +1568,7 @@ namespace ProbablyStolenTools
                     phase = "final-fallback-transforms";
                     foreach (var view in target.Visuals) view.RestoreTransforms();
                     target.Customer.RestoreTransforms();
+                    target.Customer.RestoreRenderer();
                     phase = "final-fallback-verify";
                 }, out finalRepairFallback);
                 finalDifferences = diff.Count;
@@ -1540,7 +1614,7 @@ namespace ProbablyStolenTools
                 _active = target;
                 if (target.IsDayStart) _morningAttemptDay = target.Day;
                 _armed = false;
-                _closeArmed = false;
+                _closeCapturePending = false;
                 ReturnGate.CancelPending();
                 Boundary.Observe(target.Store, target.Client, target.Day, target.Scene);
                 ClosedNode = History.Items.LastOrDefault(node => node.Day == target.Day && node.IsClosed && !node.IsManual && !node.IsReturn)
@@ -1557,7 +1631,9 @@ namespace ProbablyStolenTools
                 PanelNotice.Show("已回溯至 " + Name(target));
                 TraceBargain("AFTER RESTORE");
                 target.Customer.Log(target.Id, "restored");
-                if (EventLog.Verbose)
+                if (target.Client != IntPtr.Zero)
+                    target.Customer.ReportMissingPortrait(target.Id, "restored");
+                if (EventLog.Verbose || target.Client != IntPtr.Zero)
                 {
                     _visualProbe = target;
                     _visualProbeFrame = Time.frameCount + 2;
@@ -1670,8 +1746,9 @@ namespace ProbablyStolenTools
             if (_outside || StoreUIManager.IsAnyTyping() || ui.isShootingMode
                 || ui.blackscreen?.gameObject.activeSelf == true
                 || store.isClientBeingArrested || store.isHandlingShootout
-                || _closeArmed || Transaction.IsOpen || PendingCallbacks.Count != 0
-                || !ShopPhaseVisual.IsSettled() || ItemInteractionBusy()
+                || Transaction.IsOpen || PendingCallbacks.Count != 0
+                || !ShopPhaseVisual.IsSettled(requireClosed: store.storeState == PlayerStore.StoreState.CLOSED)
+                || !CheckpointShutterLock.SettledCount(store, settled: true).HasValue || ItemInteractionBusy()
                 || StoreClientMono.Instance?.IsMoving() == true
                 || GameFields.PhoneBusy(PhoneUIManager.Instance))
                 return InspectionLocale.Text("请先结束当前操作并返回商店", "Finish the current operation and return to the shop first");
@@ -1877,7 +1954,7 @@ namespace ProbablyStolenTools
             RetainedItems.Clear();
             _active = null;
             _armed = false;
-            _closeArmed = false;
+            _closeCapturePending = false;
             ReturnGate.CancelPending();
         }
 
@@ -1919,7 +1996,44 @@ namespace ProbablyStolenTools
             }
         }
 
-        internal static void GuardCallback(ref Il2CppSystem.Action action)
+#if MONO
+        internal static CallbackCancellation DialogueCancellationFor(System.Reflection.MethodInfo callback)
+        {
+            // Only ScheduleFlow adds its coroutine to activeCoroutines.
+            // Delayed end actions and customer departure are not stopped by that list.
+            if (!callback.Name.StartsWith("<ScheduleFlow>b__", StringComparison.Ordinal))
+                return CallbackCancellation.None;
+            for (var owner = callback.DeclaringType; owner != null; owner = owner.DeclaringType)
+            {
+                if (owner == typeof(DialogUIManager)) return CallbackCancellation.ShopDialogue;
+                if (owner == typeof(DialoguePhoneUIManager)) return CallbackCancellation.PhoneDialogue;
+            }
+            return CallbackCancellation.None;
+        }
+
+        private static void ReleaseOverdueClosedCallbacks()
+        {
+            // This fallback is closed-shop only; cancellation hooks handle known stops in any phase.
+            if (PendingCallbacks.Count == 0 || _outside || Time.timeScale <= 0) return;
+            var store = Plugin.Store();
+            if (store == null || store.storeState != PlayerStore.StoreState.CLOSED
+                || store.playerLocation != PlayerStore.PlayerLocation.IN_STORE
+                || store.isClientBeingArrested || store.isHandlingShootout
+                || SaveManager.IsDecoding || CurrentConverterHelper.isNightCycle || EndOfDayUIManager.Instance?.IsOpen == true)
+                return;
+            // WaitAndDo yields WaitForSeconds. Unity can stop its coroutine without ever calling the action.
+            var dialog = DialogUIManager.Instance;
+            if (dialog == null || dialog.currentDialog != null || dialog.isConversationActiveFlag != 0
+                || dialog.isWaitingForManualAdvance || StoreClientMono.Instance?.IsMoving() != false
+                || GameFields.PhoneBusy(PhoneUIManager.Instance) || !ShopPhaseVisual.IsSettled(requireClosed: true)
+                || !CheckpointShutterLock.SettledCount(store, settled: true).HasValue)
+                return;
+            string overdue = PendingCallbacks.RemoveOverdue(Time.timeAsDouble);
+            if (overdue != null) EventLog.Write("[Customer] released overdue WaitAndDo records in settled closed shop: " + overdue);
+        }
+#endif
+
+        internal static void GuardCallback(float duration, ref Il2CppSystem.Action action)
         {
             if (!Enabled || action == null || Plugin.Store() == null) return;
 #if MONO
@@ -1931,18 +2045,19 @@ namespace ProbablyStolenTools
 #endif
             long epoch = _epoch;
             int scene = SceneManager.GetActiveScene().handle;
-            long token = ++_callbackId;
-            PendingCallbacks.Add(token);
-            var target = action.Target;
 #if MONO
-            for (var c = target?.GetType(); c != null; c = c.DeclaringType)
-                if (c.Name == "DialogUIManager") DialogueCallbacks.Add(token);
+            var callback = action.Method;
+            long token = PendingCallbacks.Add(Time.timeAsDouble, duration, DialogueCancellationFor(callback),
+                (callback.DeclaringType ?? origin.GetType()).FullName + "." + callback.Name);
 #else
+            var cancellation = CallbackCancellation.None;
+            var target = action.Target;
             if (target != null)
                 for (var c = IL2CPP.il2cpp_object_get_class(target.Pointer); c != IntPtr.Zero;
                     c = IL2CPP.il2cpp_class_get_declaring_type(c))
                     if (IL2CPP.il2cpp_class_get_name_(c) == "DialogUIManager")
-                        DialogueCallbacks.Add(token);
+                        cancellation = CallbackCancellation.ShopDialogue;
+            long token = PendingCallbacks.Add(0, float.PositiveInfinity, cancellation, "native");
 #endif
             var original = action;
 #if MONO
@@ -1951,8 +2066,7 @@ namespace ProbablyStolenTools
             action = DelegateSupport.ConvertDelegate<Il2CppSystem.Action>((Action)(() =>
 #endif
             {
-                PendingCallbacks.Remove(token);
-                DialogueCallbacks.Remove(token);
+                PendingCallbacks.Complete(token);
                 if (epoch != _epoch || Restoring || SceneManager.GetActiveScene().handle != scene) return;
                 original.Invoke();
                 TryCapture();
@@ -1963,10 +2077,10 @@ namespace ProbablyStolenTools
 #endif
         }
 
-        internal static void DialogueCoroutinesStopped()
+        internal static void DialogueCoroutinesStopped(CallbackCancellation cancellation)
         {
-            foreach (var token in DialogueCallbacks) PendingCallbacks.Remove(token);
-            DialogueCallbacks.Clear();
+            int removed = PendingCallbacks.Cancel(cancellation);
+            if (removed > 0) EventLog.Debug($"[Customer] cancelled {removed} tracked {cancellation} waits");
         }
 
         internal static void TraceBargain(string phase)
@@ -2052,6 +2166,7 @@ namespace ProbablyStolenTools
             private readonly Color _color;
             private readonly MaterialPropertyBlock _properties = new();
             private readonly bool _enabled, _forceRenderingOff;
+            private readonly bool _visibleAtCapture;
 #if MONO
             private readonly CustomerPathState _mainPath, _rightPath;
 #endif
@@ -2077,6 +2192,7 @@ namespace ProbablyStolenTools
                 _color = _image.color;
                 _enabled = _image.enabled;
                 _forceRenderingOff = _image.forceRenderingOff;
+                _visibleAtCapture = _image.gameObject.activeInHierarchy && _enabled && !_forceRenderingOff && _color.a > 0;
                 _image.GetPropertyBlock(_properties);
 #if MONO
                 if (capturePaths)
@@ -2109,11 +2225,33 @@ namespace ProbablyStolenTools
                 RestoreTransforms();
                 foreach (var transform in _transforms) transform.RestoreActive();
                 RestoreTransforms();
+                RestoreRenderer();
+            }
+
+            internal void RestoreRenderer()
+            {
+                // Reapply the captured renderer after native refresh/layout without replaying arrival.
                 _image.sprite = _sprite;
                 _image.color = _color;
                 _image.enabled = _enabled;
                 _image.forceRenderingOff = _forceRenderingOff;
                 _image.SetPropertyBlock(_properties);
+            }
+
+            internal void ReportMissingPortrait(long id, string phase)
+            {
+                if (!_visibleAtCapture) return;
+                try
+                {
+                    if (_image != null && _image.sprite != null && _image.enabled && !_image.forceRenderingOff
+                        && _image.gameObject.activeInHierarchy && _image.color.a > 0) return;
+                    string captured = ReferenceEquals(_sprite, null) ? "missing at capture" : _sprite == null ? "destroyed" : "present";
+                    string current = _image == null ? "renderer destroyed"
+                        : $"hasSprite={_image.sprite != null} enabled={_image.enabled} forceOff={_image.forceRenderingOff} "
+                            + $"active={_image.gameObject.activeInHierarchy} alpha={_image.color.a:0.###}";
+                    EventLog.Write($"[CustomerVisual] portrait mismatch {phase} id={id} capturedSprite={captured}; {current}");
+                }
+                catch { /* Diagnostics must not affect a completed restore. */ }
             }
 
             internal void RestoreTransforms()
@@ -2307,8 +2445,8 @@ namespace ProbablyStolenTools
     [HarmonyPatch(typeof(MetaHelper), nameof(MetaHelper.WaitAndDo))]
     internal static class CustomerCallbackPatch
     {
-        [HarmonyPrefix] private static void Prefix(ref Il2CppSystem.Action __1)
-            => CustomerCheckpoint.GuardCallback(ref __1);
+        [HarmonyPrefix] private static void Prefix(float __0, ref Il2CppSystem.Action __1)
+            => CustomerCheckpoint.GuardCallback(__0, ref __1);
     }
 
     [HarmonyPatch(typeof(PlayerStore), nameof(PlayerStore.DismissCurrentClient))]
@@ -2341,8 +2479,18 @@ namespace ProbablyStolenTools
     [HarmonyPatch(typeof(DialogUIManager), nameof(DialogUIManager.StopAllTrackedDialogueCoroutines))]
     internal static class CustomerStopDialoguePatch
     {
-        [HarmonyPostfix] private static void Postfix() => CustomerCheckpoint.DialogueCoroutinesStopped();
+        [HarmonyPostfix] private static void Postfix()
+            => CustomerCheckpoint.DialogueCoroutinesStopped(CallbackCancellation.ShopDialogue);
     }
+
+#if MONO
+    [HarmonyPatch(typeof(DialoguePhoneUIManager), nameof(DialoguePhoneUIManager.StopAllTrackedDialogueCoroutines))]
+    internal static class CustomerStopPhoneDialoguePatch
+    {
+        [HarmonyPostfix] private static void Postfix()
+            => CustomerCheckpoint.DialogueCoroutinesStopped(CallbackCancellation.PhoneDialogue);
+    }
+#endif
 
     [HarmonyPatch(typeof(DialogUIManager), "FinishConversationNow")]
     internal static class CustomerGreetingFinishedPatch

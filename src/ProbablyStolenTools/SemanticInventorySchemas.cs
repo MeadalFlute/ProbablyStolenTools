@@ -16,7 +16,8 @@ namespace ProbablyStolenTools
             var inventory = new SemanticEntityFieldPlan(typeof(GameInventory),
                 Entity("identifier", typeof(string)), Entity("overrideLockInsert", typeof(bool)),
                 Entity("overrideLockRemove", typeof(bool)), Property("parent", typeof(GraphNodeStorage)));
-            var grid = new SemanticEntityFieldPlan(typeof(GameGridInventory),
+            var gridFields = new List<SemanticFieldRule>
+            {
                 Visual("dynamicBackgroundBase", typeof(TreeNodeRender)), Visual("background", typeof(TreeNodeRender)),
                 Visual("insideBorder", typeof(TreeNodeRender)), Entity("renderDynamicBackground", typeof(bool)),
                 Visual("dynamicBackgrounds", typeof(List<TreeNodeRender>)), Visual("dynamicR0", typeof(List<TreeNodeRender>)),
@@ -31,7 +32,16 @@ namespace ProbablyStolenTools
                 Visual("solidSprite", typeof(UnityEngine.Sprite)),
                 Property("widthPixels", typeof(int)), Property("heightPixels", typeof(int)),
                 Visual("<handler>k__BackingField", typeof(TreeNodeRender)), Visual("<inner>k__BackingField", typeof(TreeNodeRender)),
-                Property("transparency", typeof(float)), Property("inventoryShape", typeof(GridShape)));
+                Property("transparency", typeof(float)), Property("inventoryShape", typeof(GridShape))
+            };
+            // Beta 1.0.1.2 caches slot search state. Keep it out of the inventory's entity fields.
+            if (Array.Exists(SnapshotStaticLayouts.Fields(typeof(GameGridInventory)), field => field.Name == "slotSearchItem"))
+            {
+                gridFields.Add(Runtime("slotSearchItem", typeof(GameItem)));
+                gridFields.Add(Runtime("slotSearchAdmitted", typeof(bool)));
+                gridFields.Add(Runtime("slotSearchReachedHooks", typeof(bool)));
+            }
+            var grid = new SemanticEntityFieldPlan(typeof(GameGridInventory), gridFields.ToArray());
             var slot = new SemanticEntityFieldPlan(typeof(GameSlotInventory),
                 Entity("stealUI", typeof(bool)), Entity("isUIDown", typeof(bool)), Entity("stolenUI", typeof(PixelElement)),
                 Entity("defaultOrientation", typeof(int)), Visual("background", typeof(TreeNodeRender)),

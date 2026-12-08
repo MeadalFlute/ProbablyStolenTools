@@ -49,6 +49,12 @@ namespace ProbablyStolenTools
             // These layout caches must remain outside the business graph to force geometry refresh.
             Element(typeof(int), SemanticFieldRole.Visual, "appliedMinX", "appliedMinY", "appliedOrientation", "appliedGridSize");
             Element(typeof(bool), SemanticFieldRole.Visual, "appliedFlipped", "validateLock");
+            // The newer renderer keeps layer order and drag-ghost state alongside its view.
+            if (Array.Exists(SnapshotStaticLayouts.Fields(typeof(GameItemElement)), field => field.Name == "spriteModLayers"))
+            {
+                Element(typeof(List<int>), SemanticFieldRole.Visual, "spriteModLayers", "spriteModOrder");
+                Element(typeof(bool), SemanticFieldRole.Visual, "overlayUpdatesDeferred", "dragGhostActive");
+            }
             Element(typeof(bool), SemanticFieldRole.Entity, "fakePinOverlayVisible", "markHiddenWithBackground", "destroyed");
             Element(typeof(GridShapeBuilder), SemanticFieldRole.Entity, "<tempShape>k__BackingField");
 

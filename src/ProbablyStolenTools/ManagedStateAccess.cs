@@ -162,6 +162,7 @@ namespace ProbablyStolenTools
         {
             "appliedMinX", "appliedMinY", "appliedOrientation",
             "appliedGridSize", "appliedFlipped", "validateLock",
+            "spriteModLayers", "spriteModOrder", "overlayUpdatesDeferred", "dragGhostActive",
         };
         private readonly Type _unityObject;
         private readonly string _gameAssembly;
@@ -451,7 +452,9 @@ namespace ProbablyStolenTools
 #endif
             var slots = new List<StateSlot>();
             var stores = new List<Storage>();
-            for (var current = type; current != null && !IsUnity(current); current = current.BaseType)
+            // Restore native contents and grid shape without touching the mod's owner, store or redraw state.
+            var layoutType = IsLiunianInventory(type) ? type.BaseType : type;
+            for (var current = layoutType; current != null && !IsUnity(current); current = current.BaseType)
                 foreach (var field in DeclaredFields(current))
                 {
                     if (selected != null && !selected.Contains(field.Name)) continue;
@@ -488,18 +491,30 @@ namespace ProbablyStolenTools
         private bool IsUnity(Type type) => _unityObject != null && type == _unityObject
             || type.Namespace == "UnityEngine";
 
+        private static bool IsLiunianInventory(Type type)
+        {
+#if MONO
+            return type.FullName == "BrewingExpansion.Formal.LiunianInventory"
+                && type.BaseType == typeof(GameGridInventory)
+                && type.Assembly.GetName().Name == "BrewingExpansion";
+#else
+            return false;
+#endif
+        }
+
         private bool Traversable(Type type)
         {
             if (ExcludedGameOwner(type)) return false;
             if (type == typeof(string) || type == typeof(object) || type.FullName.Contains("Comparer")) return false;
             if (_unityObject != null && _unityObject.IsAssignableFrom(type)) return false;
+            if (IsLiunianInventory(type)) return true;
             if (type.IsArray || typeof(Delegate).IsAssignableFrom(type) || type.IsValueType
                 || type.Assembly.GetName().Name == _gameAssembly || type == typeof(Random)
                 || type.FullName.StartsWith("System.Random+", StringComparison.Ordinal)
                 || type.FullName.StartsWith("System.Collections.Generic.", StringComparison.Ordinal)
                 || type.FullName.StartsWith("System.Tuple`", StringComparison.Ordinal)) return true;
 
-            // 第三方 mod 的类型（例如 BetterExperience.Game.TerminalItemAdapter）不在白名单里。
+            // 未适配的第三方类型（例如 BetterExperience.Game.TerminalItemAdapter）不在白名单里。
             // 它们通常只是包装器/UI 适配器，把引用还原回去即可；为了不让整次捕获失败，
             // 这类类型按“不透明对象”处理：保留对象身份，但不展开它的字段。
             string assembly = type.Assembly.GetName().Name ?? "";

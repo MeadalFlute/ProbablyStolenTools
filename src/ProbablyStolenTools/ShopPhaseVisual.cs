@@ -37,16 +37,20 @@ namespace ProbablyStolenTools
             if (go != null) _objects.Add(new ObjectView(go));
         }
 
-        internal static bool IsSettled()
+        internal static bool IsSettled(bool requireClosed = false)
         {
             var shutter = StoreShutterButton.Instance;
             if (shutter == null || shutter.shutterGameObject == null || shutter.blockerGameObject == null) return false;
             bool closed = GameFields.Get<bool>(shutter, "isClosed");
             var position = closed ? shutter.startPosition : shutter.endPosition;
             var blocker = closed ? shutter.blockerStartPosition : shutter.blockerEndPosition;
-            return (shutter.shutterGameObject.transform.position - position).sqrMagnitude < 0.00001f
-                && (shutter.blockerGameObject.transform.localPosition - blocker).sqrMagnitude < 0.00001f;
+            return AtEndpoint(requireClosed, closed,
+                (shutter.shutterGameObject.transform.position - position).sqrMagnitude,
+                (shutter.blockerGameObject.transform.localPosition - blocker).sqrMagnitude);
         }
+
+        internal static bool AtEndpoint(bool requireClosed, bool closed, float doorDistanceSquared, float blockerDistanceSquared)
+            => (!requireClosed || closed) && doorDistanceSquared < 0.00001f && blockerDistanceSquared < 0.00001f;
 
         internal void Validate()
         {

@@ -93,5 +93,30 @@ public static partial class OfflineMonoFixture
         shutterLock.SetValue(store, 2);
         if (SettledCount(true).HasValue) throw new Exception("A stacked closing lock became restorable.");
         Console.WriteLine("PASS actual game Mono: retained OPEN and CLOSED restore directly from MORNING, with business state and stable shutter locks; transient locks and unknown phases remain excluded.");
+
+        // F9 and closed / cross-phase F6 share the production endpoint and boundary checks.
+        var endpoint = mod.GetType("ProbablyStolenTools.ShopPhaseVisual", true).GetMethod("AtEndpoint", All);
+        var boundary = phaseLock.GetMethod("Boundary", All);
+        void CheckBoundary(string phase, int count, bool closedFlag, float door, float barrier, string expected)
+        {
+            state.SetValue(store, Enum.Parse(state.FieldType, phase));
+            shutterLock.SetValue(store, count);
+            bool settled = (bool)endpoint.Invoke(null, new object[] { phase == "CLOSED", closedFlag, door, barrier });
+            string actual = boundary.Invoke(null, new object[] { store, settled }).ToString();
+            if (actual != expected || (SettledCount(settled) != (expected == "Ready" ? (int?)count : null))
+                || Count() != count)
+                throw new Exception($"Unexpected shutter boundary for {phase}, lock {count}: {actual}, expected {expected}.");
+        }
+        CheckBoundary("CLOSED", 0, true, 0f, 0f, "Ready"); // Loaded closed save
+        CheckBoundary("CLOSED", 1, true, 0f, 0f, "Ready"); // Native close lock
+        CheckBoundary("CLOSED", 1, false, 0f, 0f, "InMotion"); // At the wrong endpoint
+        CheckBoundary("CLOSED", 1, true, 0.01f, 0f, "InMotion"); // Door in motion
+        CheckBoundary("CLOSED", 1, true, 0f, 0.01f, "InMotion"); // Barrier in motion
+        CheckBoundary("CLOSED", 2, true, 0f, 0.01f, "InMotion"); // Close still finishing
+        CheckBoundary("CLOSED", 2, true, 0f, 0f, "AbnormalLock");
+        CheckBoundary("CLOSED", -1, true, 0f, 0f, "AbnormalLock");
+        CheckBoundary("MORNING", 0, true, 0f, 0f, "Ready");
+        CheckBoundary("OPEN", 1, false, 0f, 0f, "TemporaryLock");
+        Console.WriteLine("PASS actual game Mono shutter boundary: stable closed locks 0/1, mismatched endpoints, moving door/barrier and abnormal counts remain distinct; no lock mutation.");
     }
 }

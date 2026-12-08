@@ -15,6 +15,37 @@ SettingsSearchTests.Run(Test, Check);
 CompositionDetailsTests.Run(Test, Check);
 ChemistryRulesTests.Run(Test, (condition, message) => { if (!condition) throw new Exception(message); });
 CheckpointDayTests.Run(Test, Check);
+Test("cancelled native waits release bookkeeping only after the scaled delay and grace", () =>
+{
+    var pending = new CheckpointCallbackTracker();
+    var cancelled = pending.Add(100, 0.5f, CallbackCancellation.None, "closed-shutter");
+    var delayed = pending.Add(100, 8f, CallbackCancellation.None, "still waiting");
+    var finished = pending.Add(100, 0.1f, CallbackCancellation.None, "completed");
+    pending.Complete(finished);
+    Check(pending.RemoveOverdue(102.49) == null && pending.Count == 2);
+    Check(pending.RemoveOverdue(102.5) == "1 [closed-shutter]" && pending.Count == 1);
+    pending.Complete(cancelled);
+    Check(pending.Count == 1 && pending.RemoveOverdue(109.99) == null);
+    pending.Complete(delayed);
+    Check(pending.Count == 0);
+});
+Test("shop and phone cancellations respect native ownership and preserve business waits", () =>
+{
+    var pending = new CheckpointCallbackTracker();
+    pending.Add(50, 15, CallbackCancellation.ShopDialogue, "shop flow");
+    var oldPhone = pending.Add(50, 15, CallbackCancellation.PhoneDialogue, "phone flow");
+    var old = pending.Add(50, float.NaN, CallbackCancellation.None, "phone end action");
+    Check(pending.Cancel(CallbackCancellation.PhoneDialogue) == 1
+        && pending.Describe() == "shop flow, phone end action");
+    Check(pending.Cancel(CallbackCancellation.ShopDialogue) == 1
+        && pending.Describe() == "phone end action");
+    Check(pending.Cancel(CallbackCancellation.None) == 0 && pending.RemoveOverdue(500) == null);
+    pending.Clear();
+    pending.Add(500, 1, CallbackCancellation.PhoneDialogue, "new timeline");
+    pending.Complete(oldPhone);
+    pending.Complete(old);
+    Check(pending.Count == 1);
+});
 DayArchiveTests.Run(Test, Check);
 CheckpointFailureTests.Run(Test, Check);
 SnapshotOptimizationTests.Run(Test, Check);

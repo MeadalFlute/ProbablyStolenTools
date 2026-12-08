@@ -2,14 +2,22 @@ namespace ProbablyStolenTools
 {
     internal static class UpdateNoticeContent
     {
-        internal const string Revision = ":20261126-feature-split-preview-1";
+        internal const string Revision = ":20261208-rewind-brief-1";
         internal const float Duration = 8f;
-        internal const string SummaryChinese = "辅助功能已独立为Shift工具箱；QuickSL专注回溯，双装共用面板。";
-        internal const string SummaryEnglish = "Utilities now live in Shift Toolbox. QuickSL focuses on rewind; install both to share one panel.";
-        internal const string DetailsChinese = "功能拆分：\nQuickSL保留回溯、检查点、快速重载和重掷随机数，以及回溯兼容保护。\n快速鉴定、水质与酿酒标注、Shift详情、化学辅助、窗口磁吸和置顶等功能已迁移至独立模组Shift工具箱（shift.toolbox）。\n---\n"
-            + "设置与面板：\nShift工具箱首次启动会只读导入旧版QuickSL的辅助功能设置，不会覆盖自己已有的设置，也不会修改旧配置。\n两个模组均可单独使用；双装时在同一面板切换QuickSL与Shift工具箱。工具箱也可从游戏的模组设置打开。";
-        internal const string DetailsEnglish = "Feature split:\nQuickSL retains rewind, checkpoints, quick reload, random reseeding and rewind compatibility safeguards.\nAppraisal, water and brewing labels, Shift details, chemistry assistance, window snapping and pinning now belong to the independent Shift Toolbox mod (shift.toolbox).\n---\n"
-            + "Settings and panel:\nOn first launch, Shift Toolbox imports its owned settings from legacy QuickSL without changing the old configuration or overwriting its own existing values.\nEach mod works alone; together they share a panel with separate pages. Toolbox settings are also accessible from the game's mod settings.";
+        internal const string SummaryChinese = "闭店回溯；灯牌补丁优化；Beta版适配；独立工具箱。";
+        internal const string SummaryEnglish = "Shutter rewind; signboard patch fixes; Beta support; standalone toolbox.";
+        internal const string DetailsChinese = "闭店回溯：\n· 回溯内容现在包括卷帘门状态。\n· 电话对话结束后，不再误报“延时回调未结束”。\n---\n"
+            + "顾客画面：\n· 回到节点后会补写顾客立绘的原始状态。\n---\n"
+            + "模组兼容：\n· 更合理的灯牌：灯牌更新后，只要补丁还能用就不再弹「兼容补丁过时」；确实缺少接口时才提示，设置末尾「兼容性」仍可手动关闭。\n"
+            + "· 酿酒拓展：回溯会恢复“流年”柜区的物品、位置、朝向和占格，不再出现柜内物品与占格对不上。\n---\n"
+            + "游戏版本：\n· 通用版继续支持正式版 0.46D，Beta 支持到 1.0.1.2。\n· 垃圾倾倒场的隐藏储藏点里放了物品，现在也会跟着店铺一起恢复。\n---\n"
+            + "独立工具箱：\n· 辅助功能已独立为“Shift 工具箱”模组，QuickSL 现只负责回溯。需要此前附带功能的玩家，需要前往创意工坊单独下载“Shift 工具箱”。";
+        internal const string DetailsEnglish = "Shutter rewind:\n· Rewind now includes the shutter's state.\n· Finishing a phone call no longer reports a false 'pending delayed callback'.\n---\n"
+            + "Customer visuals:\n· Returning to a checkpoint restores the customer portrait's original state.\n---\n"
+            + "Mod compatibility:\n· Proper Signboards: after the signboard mod updates, the patch no longer calls itself outdated while it still works; it only warns when interfaces are actually missing. You can still turn it off under Compatibility at the end of QuickSL settings.\n"
+            + "· Brewing Expansion: rewind restores the items, positions, orientations and occupied cells of the Liunian cabinets, so items no longer disagree with the cells they occupy.\n---\n"
+            + "Game version:\n· The universal build still supports stable 0.46D; Beta support now covers 1.0.1.2.\n· Items left in the dumping ground's hidden stash are now restored along with the store.\n---\n"
+            + "Separate toolbox:\n· Utility features now live in the separate Shift Toolbox mod, and QuickSL handles rewind only. If you used those features before, subscribe to Shift Toolbox on the Workshop.";
         internal static float Progress(float now, float until, float duration) =>
             float.IsNaN(now) || float.IsNaN(until) || duration <= 0 || float.IsNaN(duration)
                 ? 0 : 1 - System.Math.Max(0, System.Math.Min(1, (until - now) / duration));
