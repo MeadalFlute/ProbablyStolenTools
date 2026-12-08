@@ -23,7 +23,7 @@
 
 ## 独立工具箱
 
-- 辅助功能已独立为 [Shift 工具箱](https://steamcommunity.com/sharedfiles/filedetails/?id=3848864649) 模组，QuickSL 现只负责回溯。需要此前附带功能的玩家，需要前往创意工坊单独下载“Shift 工具箱”。
+- 辅助功能已独立为 [Shift 工具箱](https://steamcommunity.com/sharedfiles/filedetails/?id=3848864649) 模组，QuickSL 现只负责回溯。需要此前附带功能的玩家，需要前往创意工坊单独下载“Shift 工具箱”；若工坊页面尚未开放，可先到 [GitHub 发布页](https://github.com/MeadalFlute/ShiftToolbox/releases) 获取。
 
 ---
 
@@ -52,7 +52,7 @@ If you are updating from 1.0.5, these are the main changes.
 
 ### Separate toolbox
 
-- Utility features now live in the separate [Shift Toolbox](https://steamcommunity.com/sharedfiles/filedetails/?id=3848864649) mod, and QuickSL handles rewind only. If you used those features before, subscribe to Shift Toolbox on the Workshop.
+- Utility features now live in the separate [Shift Toolbox](https://steamcommunity.com/sharedfiles/filedetails/?id=3848864649) mod, and QuickSL handles rewind only. If you used those features before, subscribe to Shift Toolbox on the Workshop; if the Workshop page is not live yet, get it from the [GitHub releases](https://github.com/MeadalFlute/ShiftToolbox/releases).
 
 ---
 
