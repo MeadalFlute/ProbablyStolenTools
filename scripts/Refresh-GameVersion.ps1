@@ -5,6 +5,7 @@ param(
     [string]$Version,
     [switch]$SkipTests,
     [switch]$NoDeploy,
+    [switch]$NoPackage,
     [switch]$DryRun
 )
 # Refreshes the shipped static layout for whatever beta build is installed, then
@@ -304,6 +305,15 @@ $commit = (Invoke-Git @('rev-parse', 'HEAD')).Trim()
 Write-Output "commit $commit"
 
 # ---------------------------------------------------------------------- package
+if ($NoPackage) {
+    Write-Output ''
+    Write-Output "version  $Version (game $GameVersion)"
+    Write-Output "commit   $commit"
+    Write-Output "report   $reportPath"
+    Write-Output 'Stopped before packaging: -NoPackage.'
+    exit 0
+}
+
 Write-Step 'packaging'
 $packageRoot = Join-Path $root "out\quicksl-$Version-universal"
 if (Test-Path -LiteralPath $packageRoot) { throw "$packageRoot already exists; remove it first." }
