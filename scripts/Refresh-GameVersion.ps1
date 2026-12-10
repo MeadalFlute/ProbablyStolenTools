@@ -204,7 +204,11 @@ $lines.Add("| 字段 | $($diff.Old.Fields) | $($diff.New.Fields) |")
 $lines.Add('')
 $lines.Add("## 判定：$($diff.Verdict)")
 $lines.Add('')
-$lines.Add($diff.Reason)
+$lines.Add($(if ($diff.Verdict -eq 'Inert') {
+    '差异只涉及编译器生成的闭包类，快照能触及的类型没有改变形状。'
+} else {
+    '有非编译器类型改变了形状，需要确认新字段是否属于应被回溯的状态。'
+}))
 $lines.Add('')
 if (@($business.Added).Count -eq 0 -and @($business.Removed).Count -eq 0 -and @($business.Changed).Count -eq 0) {
     $lines.Add('业务类型没有变化，差异全部是编译器生成的闭包类重新编号。')
