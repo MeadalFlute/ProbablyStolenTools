@@ -50,3 +50,6 @@ TestResults/
 *.es3
 PSTools.settings.xml*
 PSTools_Checkpoints/
+
+# 版本档案：按游戏版本归档的静态表。0.46D 那份无法再生成，清掉就永久丢失。
+!release/layouts/**/*.dll

@@ -1,0 +1,12 @@
+{
+  "GameVersion": "1.0.1.4",
+  "GameAssemblyMvid": "e3f29508-4345-4959-8823-cc6a2e414030",
+  "Sha256": "C0500FA8E50BF168E5F93C9F54070EAC8C73319BA5285E1F495AA5E7EFF8C6F3",
+  "Bytes": 713216,
+  "Types": 3131,
+  "Fields": 8791,
+  "Factories": 2208,
+  "Regenerable": true,
+  "Source": "Generated on 2026-12-10 from the local open_beta build 27276218. Archived so the 1.1.1 helper can still be rebuilt after the game moves on to a newer beta.",
+  "DoNotRegenerate": false
+}

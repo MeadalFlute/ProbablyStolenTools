@@ -1,0 +1,11 @@
+{
+  "GameVersion": "0.46D",
+  "GameAssemblyMvid": "911508a6-e0eb-4cc0-91e8-e14b16ea28d7",
+  "Sha256": "391BD249F273907A8A1FFD1E1B63219ED08B4439FC30E1B0CC90044920BB0AD5",
+  "Bytes": 659968,
+  "Types": 2861,
+  "Fields": 8108,
+  "Regenerable": false,
+  "Source": "Generated on 2026-12-08 from the last local 0.46D install before the beta branch replaced it. The 0.46D game build is no longer available on this machine, so this file cannot be rebuilt; it is the only copy of the stable profile and must stay in the repository.",
+  "DoNotRegenerate": true
+}
