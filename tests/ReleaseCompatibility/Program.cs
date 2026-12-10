@@ -261,7 +261,7 @@ var manifest = XDocument.Load(args[2]).Root;
 if ((string)plugin.GetField("Version").GetRawConstantValue() != manifest.Element("ModVersion").Value)
     throw new Exception("Main DLL version does not match the selected branch manifest.");
 var declaredVersions = manifest.Element("GameVersions").Elements("Version").Select(e => e.Value).ToArray();
-if (declaredVersions.Length == 0 || declaredVersions.Any(v => v != "0.46D" && v != "1.0.1.2")
+if (declaredVersions.Length == 0 || declaredVersions.Any(v => v != "0.46D" && v != "1.0.1.4")
     || manifest.Element("GameVersions").Elements("GameVersion").Any())
     throw new Exception("Supported versions must use the native <Version> schema.");
 object[] parserArgs = { Path.GetDirectoryName(Path.GetFullPath(args[2])), null };
@@ -290,17 +290,17 @@ else
         ?? throw new Exception("Native ModGameVersion.Check(string, string) is missing.");
     foreach (var (entry, target, expected) in new[]
     {
-        ("1.0.1.2", "1.0.1.2", "Yes"),
-        ("1.0.1", "1.0.1.2", "Yes"),
-        ("1.0.1.2", "1.0.1.3", "No"),
-        ("1.0.1", "1.0.1.3", "Yes"),
+        ("1.0.1.4", "1.0.1.4", "Yes"),
+        ("1.0.1", "1.0.1.4", "Yes"),
+        ("1.0.1.4", "1.0.1.5", "No"),
+        ("1.0.1", "1.0.1.5", "Yes"),
     })
     {
         var actual = checkVersion.Invoke(null, new object[] { entry, target })?.ToString();
         if (actual != expected)
             throw new Exception($"Native version match {entry} vs {target}: expected {expected}, got {actual}.");
     }
-    Console.WriteLine("PASS beta native patch matching: precise 1.0.1.2 excludes 1.0.1.3; prefix 1.0.1 accepts both");
+    Console.WriteLine("PASS beta native patch matching: precise 1.0.1.4 excludes 1.0.1.5; prefix 1.0.1 accepts both");
 }
 var shippedDlls = manifest.Element("Assemblies").Elements("Assembly").Select(element =>
 {

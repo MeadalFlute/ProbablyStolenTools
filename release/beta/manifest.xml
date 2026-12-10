@@ -18,7 +18,7 @@ Utilities now belong to the independent Shift Toolbox mod. Each mod works alone;
 
 Configure features in the mod's own panel.]]></Description>
   <GameVersions>
-    <Version>1.0.1.2</Version>
+    <Version>1.0.1.4</Version>
   </GameVersions>
   <Assemblies>
     <Assembly>ProbablyStolenTools.dll</Assembly>

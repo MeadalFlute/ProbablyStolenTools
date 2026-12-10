@@ -8,6 +8,7 @@
 - 对外或跨项目交流材料（审查、回执、交接）放在 `D:\Program\GameProject\ProbablyStolen\Signboard`（`../Signboard/`）；已提交的历史研究仍从 `research/` 查找。此仓库生成物进 `out/`，布局生成器和部署脚本分别在本仓库 `tools/`、`scripts/`；共享的旧产物和 SteamCMD 分别在 `../out/`、`../tools/`。
 - 本机游戏目录由 `src/ProbablyStolenTools/local.props` 指定，当前为 `E:\SteamLibrary\steamapps\common\Probably Stolen`；11 月 29 日闭店问题会话实际运行 **0.46D**。游戏日志在 `%USERPROFILE%\AppData\LocalLow\Questing Goose Studio\Probably Stolen\`：同次会话先配对 `PSTools.log`、`Player.log` 与 `GameLog_*.txt`；工坊订阅副本与 `Mods/ProbablyStolenTools/` 本地副本需分别核对。
 - 2026-12-08 20:15 **1.1.0 已推送并发布**：`main` `0f32fd4..224bde1`（提交发布说明与 `scripts/Publish-GitHubRelease.ps1`），annotated tag `v1.1.0`（`3c3840bf…`，指向 `0f32fd4`），GitHub Release `releases/tag/v1.1.0`（正式版，非 pre-release）。资产 `ProbablyStolenTools.zip` 589419 bytes / `E5431FBC…`，GitHub 回读 digest 与本地一致；包内主 DLL `B0206EF4…`、helper `81F07F27…`（与部署件相同）、manifest 1007 B，ZIP 根目录含 `LICENSE`。构建来源干净提交 `224bde1`，`provenance.json` 记 `BuildDirty=false`。**发布件主 DLL `B0206EF4…` 与既有安装件 `0AB8AE61…` 仅差 146 字节**（PE 头与内嵌提交号，无代码差异），已用干净包重装本机，记录 `out/full-release-deploy-20261208-201357/deployment.json`（168 个存档目录文件未变、未导入设置、未启动游戏）。本机 PowerShell 的 schannel 连不上 GitHub，发布改走等价 Python 路径并同样校验 digest；`scripts/Publish-GitHubRelease.ps1` 留待环境可用时使用。Shift 工具箱尚未上架工坊，发布说明已补 GitHub 发布页兜底。未推送工坊。
+- 2026-12-10 **Beta 刷新到 1.0.1.4（当前候选 1.1.1）**：Steam `open_beta` build `27276218`，游戏 **1.0.1.4**，程序集 MVID `e3f29508-4345-4959-8823-cc6a2e414030`、SHA-256 `852E61F3…`，替换 1.0.1.2。官方 `GuardTypes` 仍是同样 17 项，排除名单无需改动；静态表净增 9 类型 / 21 字段，业务侧只有 `PlayerStore` 新增 `dumpingGroundStashFailedSearches`（`Int32`，影响隐藏储藏点发现概率）与 `endingClientInstance`（`StoreClientInstance`，仅结算/送客流程使用，已结算阶段为 null），无需改 schema；`ModManifest`/`ModBuild` 属加载器元数据，只从受保护的 `ModLoader` 可达。Beta 单表 `C0500FA8…`/713,216 bytes，合并表 `8EA44620…`/884,736 bytes，0.46D 仍用 `391BD249…` 精确 profile。485 项单元测试、Beta 单表与合并表各 21 项 Mono 夹具通过，0.46D 未重新进游戏。证据 `research/2026-12-10-quicksl-beta-1.0.1.4-refresh.md`。
 - 2026-12-08 **1.0.11 已被 1.1.0 替换**：本机 Steam `open_beta` build `27211094`，游戏 **1.0.1.2**，程序集 MVID `08d70b0d-4e1e-445b-925f-c588438dfaca`，替换旧 Beta 1.0.0.16；保留 0.46D 的精确 profile。调整新版官方保护名单及原生库存、物品字段分类。Beta 单表和两版合并表在 `out/20261208-beta-refresh/`。Beta Mono 离线与官方扫描通过。历史部署 `out/full-release-deploy-20261208-185828/deployment.json`，主 DLL `F4823ACB…`、helper `5A7601E8…`，168 个存档目录文件未变。审查与发布交接 `../Signboard/2026-12-08-quicksl-1.0.11-beta-review.md`，玩家更新说明 `docs/workshop/update_notes_since_1.0.5.bbcode`。
 - 1.0.11 的官方 API 核对见 `../Signboard/2026-12-08-quicksl-beta-api-audit.md`：保护类型 `GunModPlacements` 是全局配件规则表，不进入周目快照；原版配件槽、物品及已有委托正常恢复。停放中的隐藏储藏柜从现有 `EmporiumEntry` 根可达；本机 Beta 离线定向验证通过，未发现需要再改的接口。
 - 1.0.11 独立审查回执见 `../Signboard/2026-12-08-quicksl-beta-api-audit-followup.md`。原生版本匹配、已加载 Mono 表的储藏点字段、配件与隐藏储藏柜对象图均已纳入可重跑回归；版本、产物哈希和命令见 `research/2026-12-08-quicksl-beta-api-evidence.md`。实际通用包双 DLL 通过 45 项契约、21 组 Beta Mono 夹具，官方扫描仅 `files`（4,358 方法）；仍待实机。本轮仅补测试与文档，部署保持 1.0.11。
@@ -204,7 +205,7 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 # 部署（必须先关闭游戏）
 .\scripts\Deploy-FullRelease.ps1
 
-# 切到 beta 1.0.1.2 时，用该游戏目录做单版本验证
+# 切到 beta 1.0.1.4 时，用该游戏目录做单版本验证
 .\scripts\Test-StaticLayouts.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml
 .\scripts\Deploy-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml
 
@@ -230,7 +231,7 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 - 每轮实际改动 Mod 后，末位加 1，再构建、运行适用测试并部署到本机；在 `../Signboard/` 准备代码审查说明，记录复现、改动边界、验证结果、部署哈希及实机待验项。纯文档整理、复核与重跑测试不单独升版。
 - 本机部署与正式发布分别记录；发工坊时升中间位、末位归零，并同步 GitHub Release。推送前重新构建、测试、部署并正常 `push`（不 force）。
 - 推送使用用户临时 token，不写入文件、日志或命令历史。
-- `release/manifest.xml` 只声明稳定游戏 0.46D；`release/beta/manifest.xml` 只声明 beta 1.0.1.2；`release/universal/manifest.xml` 声明两版。三个 ModVersion 必须与 Plugin.Version 一起更新。不能仅改 manifest 宣称新版本兼容。
+- `release/manifest.xml` 只声明稳定游戏 0.46D；`release/beta/manifest.xml` 只声明 beta 1.0.1.4；`release/universal/manifest.xml` 声明两版。三个 ModVersion 必须与 Plugin.Version 一起更新。不能仅改 manifest 宣称新版本兼容。
 - 用干净源码执行 `scripts/Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml` 构建 beta 包。通用包改用 universal manifest 并传 `-AdditionalLayoutPaths "<另一版原始helper>"`；离线合并和逐版本等价验证后，扫描实际合并产物。每包 Mod 目录仍仅主 DLL、一个 helper、manifest、preview（`Deploy-FullRelease.ps1` 按恰好四个文件校验），压缩包根目录另附 `LICENSE`；正式包和工具包均拒绝 dirty 源码，保留源码提交/哈希/包体记录。`Deploy-FullRelease.ps1 -GameDir ... -PackageDirectory "<包目录>"` 验证当前分支 profile/扫描后部署。不能以 beta 通过代替两版实机验收。
 
 ---

@@ -1,4 +1,4 @@
-# QuickSL 1.1.0
+# QuickSL 1.1.1
 
 从 1.0.5 更新到本版，主要变化如下。
 
@@ -18,7 +18,7 @@
 
 ## 游戏版本
 
-- 通用版继续支持正式版 **0.46D**，Beta 支持到 **1.0.1.2**。
+- 通用版继续支持正式版 **0.46D**，Beta 支持到 **1.0.1.4**。
 - 垃圾倾倒场的隐藏储藏点里放了物品，现在也会跟着店铺一起恢复。
 
 ## 独立工具箱
@@ -47,7 +47,7 @@ If you are updating from 1.0.5, these are the main changes.
 
 ### Game version
 
-- The universal build still supports stable **0.46D**; Beta support now covers **1.0.1.2**.
+- The universal build still supports stable **0.46D**; Beta support now covers **1.0.1.4**.
 - Items left in the dumping ground's hidden stash are now restored along with the store.
 
 ### Separate toolbox
