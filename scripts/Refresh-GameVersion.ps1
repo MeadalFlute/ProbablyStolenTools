@@ -250,12 +250,12 @@ foreach ($manifest in 'release\manifest.xml', 'release\beta\manifest.xml', 'rele
 }
 Set-Exact 'release\beta\manifest.xml' "<Version>$previousVersion</Version>" "<Version>$GameVersion</Version>"
 Set-Exact 'release\universal\manifest.xml' "<Version>$previousVersion</Version>" "<Version>$GameVersion</Version>"
-Set-Exact 'src\ProbablyStolenTools\UpdateNoticeSchedule.cs' 'Beta 支持到 [0-9.]+' "Beta 支持到 $GameVersion"
-Set-Exact 'src\ProbablyStolenTools\UpdateNoticeSchedule.cs' 'Beta support now covers [0-9.]+' "Beta support now covers $GameVersion"
+Set-Exact 'src\ProbablyStolenTools\UpdateNoticeSchedule.cs' 'Beta 支持到 [0-9]+(?:\.[0-9]+)+' "Beta 支持到 $GameVersion"
+Set-Exact 'src\ProbablyStolenTools\UpdateNoticeSchedule.cs' 'Beta support now covers [0-9]+(?:\.[0-9]+)+' "Beta support now covers $GameVersion"
 Set-Exact 'src\ProbablyStolenTools\UpdateNoticeSchedule.cs' 'Revision = ":[^"]+"' "Revision = `":$(Get-Date -Format 'yyyyMMdd')-beta-1`""
-Set-Exact 'tests\CheckpointTests\UpdateNoticeTests.cs' 'Contains\("[0-9.]+"\)' "Contains(`"$GameVersion`")"
-Set-Exact 'tests\ReleaseCompatibility\Program.cs' 'v != "[0-9.]+"' "v != `"$GameVersion`""
-Set-Exact 'tests\ReleaseCompatibility\Program.cs' 'precise [0-9.]+ excludes [0-9.]+' "precise $GameVersion excludes $nextGame"
+Set-Exact 'tests\CheckpointTests\UpdateNoticeTests.cs' 'Contains\("[0-9]+(?:\.[0-9]+)+"\)' "Contains(`"$GameVersion`")"
+Set-Exact 'tests\ReleaseCompatibility\Program.cs' 'v != "[0-9]+(?:\.[0-9]+)+"' "v != `"$GameVersion`""
+Set-Exact 'tests\ReleaseCompatibility\Program.cs' 'precise [0-9]+(?:\.[0-9]+)+ excludes [0-9]+(?:\.[0-9]+)+' "precise $GameVersion excludes $nextGame"
 # The four rows are one block: the first keeps its original indentation and the
 # rest are joined back with the same eight spaces.
 $rows = @(
@@ -264,17 +264,17 @@ $rows = @(
     "(`"$GameVersion`", `"$nextGame`", `"No`"),",
     "(`"1.0.1`", `"$nextGame`", `"Yes`"),"
 ) -join "`n        "
-Set-Exact 'tests\ReleaseCompatibility\Program.cs' '(?s)\("[0-9.]+", "[0-9.]+", "Yes"\),\s*\("1\.0\.1", "[0-9.]+", "Yes"\),\s*\("[0-9.]+", "[0-9.]+", "No"\),\s*\("1\.0\.1", "[0-9.]+", "Yes"\),' $rows
-Set-Exact 'docs\workshop\update_notes_since_1.0.5.bbcode' 'Beta 支持到 \[b\][0-9.]+\[/b\]' "Beta 支持到 [b]$GameVersion[/b]"
-Set-Exact 'docs\workshop\update_notes_since_1.0.5_en.bbcode' 'Beta support now covers \[b\][0-9.]+\[/b\]' "Beta support now covers [b]$GameVersion[/b]"
+Set-Exact 'tests\ReleaseCompatibility\Program.cs' '(?s)\("[0-9]+(?:\.[0-9]+)+", "[0-9]+(?:\.[0-9]+)+", "Yes"\),\s*\("1\.0\.1", "[0-9]+(?:\.[0-9]+)+", "Yes"\),\s*\("[0-9]+(?:\.[0-9]+)+", "[0-9]+(?:\.[0-9]+)+", "No"\),\s*\("1\.0\.1", "[0-9]+(?:\.[0-9]+)+", "Yes"\),' $rows
+Set-Exact 'docs\workshop\update_notes_since_1.0.5.bbcode' 'Beta 支持到 \[b\][0-9]+(?:\.[0-9]+)+\[/b\]' "Beta 支持到 [b]$GameVersion[/b]"
+Set-Exact 'docs\workshop\update_notes_since_1.0.5_en.bbcode' 'Beta support now covers \[b\][0-9]+(?:\.[0-9]+)+\[/b\]' "Beta support now covers [b]$GameVersion[/b]"
 
 $oldNotes = Join-Path $root "docs\release-notes-$currentVersion.md"
 if (Test-Path -LiteralPath $oldNotes) {
     $newNotes = Join-Path $root "docs\release-notes-$Version.md"
     Invoke-Git @('mv', "docs/release-notes-$currentVersion.md", "docs/release-notes-$Version.md") | Out-Null
-    Set-Exact "docs\release-notes-$Version.md" '# QuickSL [0-9.]+' "# QuickSL $Version"
-    Set-Exact "docs\release-notes-$Version.md" 'Beta 支持到 \*\*[0-9.]+\*\*' "Beta 支持到 **$GameVersion**"
-    Set-Exact "docs\release-notes-$Version.md" 'Beta support now covers \*\*[0-9.]+\*\*' "Beta support now covers **$GameVersion**"
+    Set-Exact "docs\release-notes-$Version.md" '# QuickSL [0-9]+(?:\.[0-9]+)+' "# QuickSL $Version"
+    Set-Exact "docs\release-notes-$Version.md" 'Beta 支持到 \*\*[0-9]+(?:\.[0-9]+)+\*\*' "Beta 支持到 **$GameVersion**"
+    Set-Exact "docs\release-notes-$Version.md" 'Beta support now covers \*\*[0-9]+(?:\.[0-9]+)+\*\*' "Beta support now covers **$GameVersion**"
 }
 
 # ------------------------------------------------------------------------ tests
