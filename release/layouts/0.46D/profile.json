@@ -5,7 +5,8 @@
   "Bytes": 659968,
   "Types": 2861,
   "Fields": 8108,
-  "Regenerable": false,
-  "Source": "Generated on 2026-12-08 from the last local 0.46D install before the beta branch replaced it. The 0.46D game build is no longer available on this machine, so this file cannot be rebuilt; it is the only copy of the stable profile and must stay in the repository.",
-  "DoNotRegenerate": true
+  "Regenerable": true,
+  "RegenerateBy": "Switch Steam off the open_beta branch back to the 0.46D build, then run the generator against that install. The local install is on beta, so this profile is not reachable without that switch.",
+  "DoNotRegenerate": false,
+  "Note": "Archived so the universal package does not depend on switching Steam branches, which redownloads the whole build. Do not delete it: the archive is what keeps two-version support reproducible."
 }
