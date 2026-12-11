@@ -1,0 +1,10 @@
+{
+  "GameVersion": "1.0.1.5",
+  "GameAssemblyMvid": "9b338c6b-82bc-46db-a458-3c72e76e2590",
+  "GameAssemblySha256": "7736DA3FF7D3278D7EEA21E7205D1B19FEF173643C4F86CAD034C829B9997D6D",
+  "Sha256": "BE2BD3ABDE4F29FD29C047A0F163F8D4CB88DFD865D7746CEA91445221E7ADE8",
+  "Bytes": 713728,
+  "Regenerable": true,
+  "Source": "Generated on 2026-12-11 from the installed build. Archived so this release can still be rebuilt after the game moves on.",
+  "DoNotRegenerate": false
+}
