@@ -7,6 +7,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $workspace = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'LayoutProfiles.ps1')
 $GameDir = (Resolve-Path -LiteralPath $GameDir).Path
 $manifest = (Resolve-Path -LiteralPath $ManifestPath).Path
 $revision = & git -C $workspace rev-parse HEAD
@@ -16,16 +17,35 @@ if ($LASTEXITCODE -ne 0 -or $status.Count -gt 0) { throw 'Commit source changes 
 if (!$OutputRoot) { $OutputRoot = Join-Path $workspace ('out\release-candidate-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 $OutputRoot = [IO.Path]::GetFullPath($OutputRoot)
 if (Test-Path -LiteralPath $OutputRoot) { throw 'Output directory already exists.' }
-$additional = @($AdditionalLayoutPaths | ForEach-Object { (Resolve-Path -LiteralPath $_).Path })
+$game = Get-LayoutGameIdentity $GameDir
+[xml]$definition = Get-Content -LiteralPath $manifest -Raw
+$versions = @($definition.Mod.GameVersions.Version)
+if ($game.Version -notin $versions -or @($versions | Select-Object -Unique).Count -ne $versions.Count) {
+    throw "Manifest must declare the installed version $($game.Version) exactly once."
+}
+$releaseRoot = Join-Path $workspace 'release'
+$primary = Get-LayoutArchive $releaseRoot $game.Version
+if ($primary.Profile.GameAssemblyMvid -ne $game.Mvid -or
+    ($primary.Profile.GameAssemblySha256 -and $primary.Profile.GameAssemblySha256 -ne $game.Sha256)) {
+    throw 'Installed game does not match its archived profile. Run Refresh-GameVersion.ps1 first.'
+}
+$archived = @($versions | Where-Object { $_ -ne $game.Version } | ForEach-Object { Get-LayoutArchive $releaseRoot $_ })
+$additional = @($archived | ForEach-Object Dll)
+if ($AdditionalLayoutPaths.Count) {
+    $providedHashes = @($AdditionalLayoutPaths | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash } | Sort-Object)
+    $expectedHashes = @($archived | ForEach-Object { $_.Profile.Sha256 } | Sort-Object)
+    if (($providedHashes -join ',') -ne ($expectedHashes -join ',')) {
+        throw '-AdditionalLayoutPaths must match the archived profiles of the other manifest versions.'
+    }
+}
 $additionalHashes = @($additional | ForEach-Object { (Get-FileHash -LiteralPath $_).Hash })
 & dotnet build (Join-Path $workspace 'src\ProbablyStolenTools\ProbablyStolenTools.csproj') -c Release "-p:GameDir=$GameDir"
 if ($LASTEXITCODE -ne 0) { throw 'Clean-source release build failed.' }
 $built = Join-Path $workspace 'src\ProbablyStolenTools\bin\Release\Mono'
 $helper = Join-Path $built 'ProbablyStolenTools.StaticLayouts.dll'
 $main = Join-Path $built 'ProbablyStolenTools.dll'
-[xml]$definition = Get-Content -LiteralPath $manifest -Raw
-if (@($definition.Mod.GameVersions.Version).Count -ne 1 + $additional.Count) {
-    throw 'Declare exactly one game version per supplied static layout profile.'
+if ((Get-FileHash -LiteralPath $helper).Hash -ne $primary.Profile.Sha256) {
+    throw 'Built layout differs from the current archive. Run Refresh-GameVersion.ps1 -Apply before packaging.'
 }
 $names = @($definition.Mod.Assemblies.Assembly)
 if ($names.Count -ne 2 -or 'ProbablyStolenTools.dll' -notin $names -or 'ProbablyStolenTools.StaticLayouts.dll' -notin $names) {
@@ -42,7 +62,12 @@ New-Item -ItemType Directory -Path $package | Out-Null
 foreach ($name in $names) { Copy-Item -LiteralPath (Join-Path $built $name) -Destination $package }
 if ($additional.Count -gt 0) {
     $merged = Join-Path $package 'ProbablyStolenTools.StaticLayouts.dll'
-    & dotnet run -c Release --project (Join-Path $workspace 'tools\MergeStaticLayouts') -- $merged $helper @additional
+    # Keep selector order independent of the installed branch used for compilation.
+    $layoutInputs = @($versions | Sort-Object -CaseSensitive | ForEach-Object {
+        if ($_ -eq $game.Version) { $helper }
+        else { ($archived | Where-Object Version -EQ $_).Dll }
+    })
+    & dotnet run -c Release --project (Join-Path $workspace 'tools\MergeStaticLayouts') -- $merged @layoutInputs
     if ($LASTEXITCODE -ne 0) { throw 'Offline static layout merge failed.' }
     # Provenance belongs outside the mod directory, not in the shipped package.
     Move-Item -LiteralPath ($merged + '.profiles.json') -Destination (Join-Path $OutputRoot 'layout-profiles.json')
@@ -82,9 +107,11 @@ $files = @(Get-ChildItem -LiteralPath $package -File | ForEach-Object {
     BuildDirty = $false
     Version = [string]$definition.Mod.ModVersion
     GameVersions = @($definition.Mod.GameVersions.Version)
-    GameAssemblySHA256 = (Get-FileHash -LiteralPath (Join-Path $GameDir 'Probably Stolen_Data\Managed\Assembly-CSharp.dll')).Hash
-    AdditionalLayouts = @($additional | ForEach-Object {
-        [ordered]@{ File = [IO.Path]::GetFileName($_); SHA256 = (Get-FileHash -LiteralPath $_).Hash }
+    BuildGameVersion = $game.Version
+    GameAssemblyMvid = $game.Mvid
+    GameAssemblySHA256 = $game.Sha256
+    AdditionalLayouts = @($archived | ForEach-Object {
+        [ordered]@{ Version = $_.Version; Mvid = $_.Profile.GameAssemblyMvid; SHA256 = $_.Profile.Sha256 }
     })
     Files = $files
     License = [ordered]@{

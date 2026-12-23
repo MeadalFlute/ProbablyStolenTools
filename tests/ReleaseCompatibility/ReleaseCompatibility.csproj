@@ -5,8 +5,12 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <LegacyTomletPath Condition="'$(LegacyTomletPath)' == ''">$(MSBuildThisFileDirectory)..\..\out\melonloader-0.7.3\package\MelonLoader\net6\Tomlet.dll</LegacyTomletPath>
   </PropertyGroup>
-  <ItemGroup>
-    <Reference Include="Tomlet" HintPath="..\..\out\melonloader-0.7.3\package\MelonLoader\net6\Tomlet.dll" />
+  <PropertyGroup Condition="Exists('$(LegacyTomletPath)')">
+    <DefineConstants>$(DefineConstants);LEGACY_SETTINGS_IMPORT</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(LegacyTomletPath)')">
+    <Reference Include="Tomlet" HintPath="$(LegacyTomletPath)" />
   </ItemGroup>
 </Project>

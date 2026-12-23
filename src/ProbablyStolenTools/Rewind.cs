@@ -8,7 +8,7 @@ namespace ProbablyStolenTools
 {
     /// <summary>
     /// 开业前文件检查点：只复制游戏自己写好的存档，文件回退通过主菜单重载。
-    /// F5/F7 优先使用 CustomerCheckpoint 晨间锚点；F6 与面板共用节点选择。
+    /// 整日回溯优先使用 CustomerCheckpoint 晨间锚点；F6 与面板共用节点选择。
     /// </summary>
     internal static class Rewind
     {
@@ -217,7 +217,7 @@ namespace ProbablyStolenTools
 
         internal static bool Capture(string label, bool isDayStart = true)
         {
-            if (!Plugin.CfgRewind.Value || Restoring || Settling) return false;
+            if (!Plugin.CfgRewind.Value || Restoring || Settling || BetaSaveAndDecorations.Saving) return false;
             try
             {
                 if (Plugin.Store() == null) return false;
@@ -531,6 +531,11 @@ namespace ProbablyStolenTools
 
         internal static void Restore(Point p, bool allowDayChange = false, bool forceMenu = false)
         {
+            if (BetaSaveAndDecorations.Saving)
+            {
+                PanelNotice.Show(InspectionLocale.Text("游戏正在存档，请稍后重试", "The game is saving. Try again shortly."), true);
+                return;
+            }
             // The expansion rebuilds its independent repositories via native load
             // hooks. An in-place graph/file reload is not an equivalent lifecycle.
             OptionalModCompatibility.Refresh();

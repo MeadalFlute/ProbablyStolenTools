@@ -2,11 +2,14 @@ using System.Reflection;
 using System.Runtime.Loader;
 using System.Xml.Linq;
 using System.Globalization;
+#if LEGACY_SETTINGS_IMPORT
 using Tomlet;
 using Tomlet.Models;
+#endif
 
 if (args.Length > 0 && args[0] == "--import-settings")
 {
+#if LEGACY_SETTINGS_IMPORT
     if (File.Exists(args[2])) throw new IOException("Refusing to overwrite existing full-game settings.");
     var source = TomlParser.ParseFile(args[1]);
     var entries = new List<XElement>();
@@ -23,6 +26,9 @@ if (args.Length > 0 && args[0] == "--import-settings")
     new XDocument(new XElement("ProbablyStolenTools", entries)).Save(args[2]);
     Console.WriteLine("Imported " + entries.Count + " settings; debug automation disabled.");
     return;
+#else
+    throw new InvalidOperationException("Legacy settings import requires Tomlet.dll. Build with -p:LegacyTomletPath=<path>.");
+#endif
 }
 
 string gameDir = args[0];
@@ -261,7 +267,47 @@ var manifest = XDocument.Load(args[2]).Root;
 if ((string)plugin.GetField("Version").GetRawConstantValue() != manifest.Element("ModVersion").Value)
     throw new Exception("Main DLL version does not match the selected branch manifest.");
 var declaredVersions = manifest.Element("GameVersions").Elements("Version").Select(e => e.Value).ToArray();
-if (declaredVersions.Length == 0 || declaredVersions.Any(v => v != "0.46D" && v != "1.0.1.5")
+var release = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "release"));
+string Supported(string path) => XDocument.Load(Path.Combine(release, path)).Root
+    .Element("GameVersions").Elements("Version").Single().Value;
+string supportedStable = Supported("manifest.xml");
+string supportedBeta = Supported("beta/manifest.xml");
+{
+    const BindingFlags adapterFlags = BindingFlags.Static | BindingFlags.NonPublic;
+    var adapter = mod.GetType("ProbablyStolenTools.BetaSaveAndDecorations", true);
+    var initialize = adapter.GetMethod("Initialize", adapterFlags);
+    var available = adapter.GetProperty("Available", adapterFlags);
+    bool hasNativeSave = game.GetType("AutosaveHelper") != null;
+    // Exercise the game's actual scoped binder without invoking Unity UI methods.
+    initialize.Invoke(null, new object[] { hasNativeSave ? supportedBeta : supportedStable });
+    if ((bool)available.GetValue(null) != hasNativeSave)
+        throw new Exception("Optional native save/decoration API version gate disagrees with the installed game.");
+    if (hasNativeSave)
+    {
+        if (adapter.GetField("_saving", adapterFlags).GetValue(null) == null
+         || adapter.GetField("_refreshDecorations", adapterFlags).GetValue(null) == null
+         || game.GetType("StorePoster", true).GetMethod("RefreshSprite",
+             BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, Type.EmptyTypes)?.ReturnType != typeof(void)
+         || (bool)adapter.GetProperty("Saving", adapterFlags).GetValue(null))
+            throw new Exception("Native scoped save/decoration API contract changed.");
+        var helper = game.GetType("KeyBindHelper", true);
+        string action = (string)adapter.GetField("SaveAction", adapterFlags).GetRawConstantValue();
+        if (helper.GetField("SAVE_GAME")?.GetRawConstantValue() as string != action
+            || helper.GetMethod("GetDefault", new[] { typeof(string) }).Invoke(null, new object[] { action }).ToString() != "F5")
+            throw new Exception("Native save key action or default changed.");
+        Console.WriteLine("PASS native save key action and F5 default; live rebinding requires Unity");
+    }
+    initialize.Invoke(null, new object[] { "1.0.2.99" });
+    if ((bool)available.GetValue(null) || (bool)adapter.GetProperty("Saving", adapterFlags).GetValue(null))
+        throw new Exception("Unknown build must leave optional integrations disabled.");
+    initialize.Invoke(null, new object[] { "1.0.1.5" });
+    object[] saveKeyArgs = { null };
+    if (!(bool)adapter.GetMethod("TryGetSaveKey", adapterFlags).Invoke(null, saveKeyArgs) || saveKeyArgs[0].ToString() != "None")
+        throw new Exception("101 must not ask the game to load the Beta save key.");
+    Console.WriteLine("PASS optional native save/decoration API: " + (hasNativeSave ? "bound" : "disabled on this build"));
+}
+if (declaredVersions.Length == 0 || declaredVersions.Any(v => v != supportedStable && v != supportedBeta)
+    || declaredVersions.Distinct().Count() != declaredVersions.Length
     || manifest.Element("GameVersions").Elements("GameVersion").Any())
     throw new Exception("Supported versions must use the native <Version> schema.");
 object[] parserArgs = { Path.GetDirectoryName(Path.GetFullPath(args[2])), null };
@@ -288,19 +334,22 @@ else
         BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null,
         new[] { typeof(string), typeof(string) }, null)
         ?? throw new Exception("Native ModGameVersion.Check(string, string) is missing.");
+    var version = Version.Parse(supportedBeta);
+    string family = version.ToString(3);
+    string next = $"{family}.{version.Revision + 1}";
     foreach (var (entry, target, expected) in new[]
     {
-        ("1.0.1.5", "1.0.1.5", "Yes"),
-        ("1.0.1", "1.0.1.5", "Yes"),
-        ("1.0.1.5", "1.0.1.6", "No"),
-        ("1.0.1", "1.0.1.6", "Yes"),
+        (supportedBeta, supportedBeta, "Yes"),
+        (family, supportedBeta, "Yes"),
+        (supportedBeta, next, "No"),
+        (family, next, "Yes"),
     })
     {
         var actual = checkVersion.Invoke(null, new object[] { entry, target })?.ToString();
         if (actual != expected)
             throw new Exception($"Native version match {entry} vs {target}: expected {expected}, got {actual}.");
     }
-    Console.WriteLine("PASS beta native patch matching: precise 1.0.1.5 excludes 1.0.1.6; prefix 1.0.1 accepts both");
+    Console.WriteLine($"PASS beta native patch matching: precise {supportedBeta} excludes {next}; prefix {family} accepts both");
 }
 var shippedDlls = manifest.Element("Assemblies").Elements("Assembly").Select(element =>
 {

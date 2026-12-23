@@ -155,6 +155,16 @@ namespace ProbablyStolenTools
             "PlayerStore.lockShutterButtonFlag",
             "PlayerStore.lockAllFlag",
             "PlayerStore.lockAllInventoryFlag",
+            // Save lifecycle, real save time and serialized caches are owned by
+            // the native disk save. SaveGame re-encodes both live inventories.
+            // morningReportShown remains business state: only scene startup reads it.
+            "PlayerStore.autosaveInProgress",
+            "PlayerStore.loadingSave",
+            "PlayerStore.loadedEarlierDay",
+            "PlayerStore.lastSaveWritten",
+            "PlayerStore.savedByAutosave",
+            "PlayerStore.frontInvJSON",
+            "PlayerStore.storePosterItemInvJSON",
         };
         // These describe native RectTransforms, not business state. Restoring them
         // without those transforms makes UpdateRectTransform skip a required layout.

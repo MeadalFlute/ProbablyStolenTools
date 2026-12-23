@@ -156,6 +156,7 @@ namespace ProbablyStolenTools
                 SearchFocused = _settingsSearch != null && _settingsSearch.gameObject.activeInHierarchy && _settingsSearch.isFocused;
                 bool inGame = IsInGame();
                 ToolboxBridge.Refresh();
+                Plugin.CheckPreviousDayMigration();
                 if (_toolboxOpen && !ToolboxBridge.Available) { _toolboxOpen = false; _settingsOpen = true; }
                 if (_built && _hadToolbox != ToolboxBridge.Available) ReleaseWindow();
                 if (inGame) _menuAccess = false;

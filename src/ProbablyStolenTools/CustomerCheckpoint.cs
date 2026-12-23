@@ -396,7 +396,7 @@ namespace ProbablyStolenTools
 
         private static void TryCaptureReturn()
         {
-            if (!AutoCapture || !ReturnGate.Pending) return;
+            if (!AutoCapture || !ReturnGate.Pending || BetaSaveAndDecorations.Saving) return;
             var store = Plugin.Store();
             var ui = StoreUIManager.Instance;
             var dialog = DialogUIManager.Instance;
@@ -504,7 +504,7 @@ namespace ProbablyStolenTools
         // so whole-day navigation can use the same reversible history as customer nodes.
         private static void TryCaptureDayStart()
         {
-            if (!AutoCapture) return;
+            if (!AutoCapture || BetaSaveAndDecorations.Saving) return;
             var store = Plugin.Store();
             if (_outside || _faulted || Rewind.Restoring || Rewind.Settling || Restoring || store == null
                 || (int)store.storeState != 2 || _morningAttemptDay == Boundary.Day
@@ -536,6 +536,7 @@ namespace ProbablyStolenTools
         private static void TryCaptureClosed()
         {
             if (!AutoCapture || !_closeCapturePending || _outside || _faulted || Rewind.Restoring
+                || BetaSaveAndDecorations.Saving
                 || Rewind.Settling || Time.unscaledTime < _closeAfter) return;
             var store = Plugin.Store();
             if (store == null) return;
@@ -637,6 +638,8 @@ namespace ProbablyStolenTools
             if (!Enabled) { PanelNotice.Show("无法建立节点：回溯功能已关闭", true); return; }
             if (Restoring || Rewind.Restoring || Rewind.Busy)
             { PanelNotice.Show("无法建立节点：正在恢复存档或节点", true); return; }
+            if (BetaSaveAndDecorations.Saving)
+            { PanelNotice.Show(BlockerText("saving"), true); return; }
             if (_faulted) { PanelNotice.Show("无法建立节点：上次恢复失败，请重新载入游戏", true); return; }
             var store = Plugin.Store();
             if (store == null) { PanelNotice.Show("无法建立节点：商店数据未就绪", true); return; }
@@ -680,6 +683,7 @@ namespace ProbablyStolenTools
         internal static void TryCapture()
         {
             if (!_armed || !AutoCapture || Restoring || Rewind.Restoring || Boundary.Attempted || _faulted) return;
+            if (BetaSaveAndDecorations.Saving) { _captureSince = 0; return; }
             var store = Plugin.Store();
             if (!IsSettled(store) || !OptionalCaptureReady(store)) { _captureSince = 0; WatchSettle(store); return; }
             // 节点必须建立在“开场对话已经播完”之后：卖货顾客的商品是那段对话里才摆上柜台的，
@@ -801,6 +805,7 @@ namespace ProbablyStolenTools
             switch (key)
             {
                 case "noStore": return "商店数据未就绪";
+                case "saving": return InspectionLocale.Text("游戏正在存档，请稍后重试", "The game is saving. Try again shortly.");
                 case "storeChanged": return "商店实例已变化";
                 case "sceneChanged": return "已切换场景";
                 case "dayChanged": return "不在保留的相邻日期内，或跨天回溯已关闭";
@@ -1252,6 +1257,7 @@ namespace ProbablyStolenTools
             // 这里不再看 isAboutToStartMainDialog —— 那个瞬态标志在 mod 环境里会卡住为 true，
             // 会让所有回溯无条件被拒绝。
             var blockers = new List<string>();
+            if (BetaSaveAndDecorations.Saving) blockers.Add("saving");
             bool crossClient = false;
             if (store == null) blockers.Add("noStore");
             else
@@ -1626,6 +1632,8 @@ namespace ProbablyStolenTools
                 // an optional UI failure as a partially failed native restore.
                 try { RecorderUIManager.Instance?.RefreshUI(); }
                 catch (Exception e) { Plugin.LogSource.LogWarning("[Recorder] refresh failed: " + e.Message); }
+                try { BetaSaveAndDecorations.RefreshViews(); }
+                catch (Exception e) { Plugin.LogSource.LogWarning("[Shop decorations] refresh failed: " + e.Message); }
                 Rewind.MemoryRestored();
                 Status = "Restored checkpoint: " + Name(target);
                 PanelNotice.Show("已回溯至 " + Name(target));
@@ -1724,6 +1732,7 @@ namespace ProbablyStolenTools
 
         internal static string SaveActionBlocker()
         {
+            if (BetaSaveAndDecorations.Saving) return BlockerText("saving");
             var store = Plugin.Store();
             var ui = StoreUIManager.Instance;
             if (store == null || ui == null || MainMenuUIController.Instance != null)

@@ -1,0 +1,12 @@
+{
+  "GameVersion": "1.0.2.2",
+  "GameAssemblyMvid": "9a0cb393-3abf-4db7-8770-234a4933cd52",
+  "GameAssemblySha256": "EF911B18E4A8E918078A73750544035380C96FAF4BAC3D828C209FCCC89CDE59",
+  "Sha256": "70272B0B0D3C2E226241429EB9B465D9E62D876BF3C947065E43B26D2D438B41",
+  "Bytes": 718848,
+  "Types": 3151,
+  "Fields": 8859,
+  "Regenerable": true,
+  "Source": "Generated from Beta game version 1.0.2.2; Steam build 27617545.",
+  "DoNotRegenerate": false
+}

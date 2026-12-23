@@ -1,12 +1,13 @@
 {
   "GameVersion": "0.46D",
   "GameAssemblyMvid": "911508a6-e0eb-4cc0-91e8-e14b16ea28d7",
-  "Sha256": "391BD249F273907A8A1FFD1E1B63219ED08B4439FC30E1B0CC90044920BB0AD5",
-  "Bytes": 659968,
-  "Types": 2861,
-  "Fields": 8108,
+  "Sha256": "4B1BF0B6484F4CF0C96F5D0E92A84AA2364C2CD6BE67974B7A9106A841FE05EB",
+  "Bytes": 656384,
+  "Types": 2842,
+  "Fields": 8058,
   "Regenerable": true,
-  "RegenerateBy": "Switch Steam off the open_beta branch back to the 0.46D build, then run the generator against that install. The local install is on beta, so this profile is not reachable without that switch.",
+  "RegenerateBy": "Generate using the exact 0.46D game assemblies and current protected-owner boundary, or run MergeStaticLayouts --exclude-protected against the original archive from Git.",
   "DoNotRegenerate": false,
-  "Note": "Archived so the universal package does not depend on switching Steam branches, which redownloads the whole build. Do not delete it: the archive is what keeps two-version support reproducible."
+  "Note": "Filtered offline in December 2026 for the 1.0.2 scanner. The original archive survives in Git. The game MVID and all retained type/field mappings are unchanged.",
+  "PreviousLayoutSha256": "391BD249F273907A8A1FFD1E1B63219ED08B4439FC30E1B0CC90044920BB0AD5"
 }

@@ -21,7 +21,7 @@ internal static class UpdateNoticeTests
             {
                 var sections = UpdateNoticeContent.Sections(text);
                 check(sections.Length == 5 && sections.All(section => !section.Contains("\n\n")));
-                check(text.Contains("QuickSL") && text.Contains("0.46D") && text.Contains("1.0.1.5"));
+                check(text.Contains("QuickSL") && text.Contains("F10") && text.Contains("F5"));
             }
             check(UpdateNoticeContent.SummaryChinese.Contains("闭店回溯") && UpdateNoticeContent.SummaryChinese.Contains("独立工具箱")
                 && UpdateNoticeContent.SummaryChinese.Contains("Beta") && UpdateNoticeContent.SummaryChinese.Contains("灯牌"));

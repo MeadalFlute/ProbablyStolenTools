@@ -21,7 +21,9 @@ namespace ProbablyStolenTools
 #endif
     {
         public const string Guid = "dsh.probablystolen.tools";
-        public const string Version = "1.1.2";
+        public const string Version = "1.1.3";
+        private const KeyCode PreviousDayDefault = KeyCode.F10;
+        private static bool _checkPreviousDayMigration;
 
         internal static ModLogger LogSource;
         internal static Plugin Instance;
@@ -117,6 +119,13 @@ namespace ProbablyStolenTools
         /// <summary>改键：若目标键已被本 mod 的另一动作占用，两者交换，避免两个功能共用一键。</summary>
         internal static void SetHotkey(ConfigEntry<KeyCode> target, KeyCode key)
         {
+            var saveKey = KeyCode.None;
+            if (key != KeyCode.None && !TryReadSaveKeyForSettings(out saveKey)) return;
+            if (key != KeyCode.None && key == saveKey)
+            {
+                PanelNotice.Show(InspectionLocale.Text("此按键用于游戏存档，请选择其他按键。", "This is the game's save key. Choose another key."), true);
+                return;
+            }
             if (ToolboxBridge.PeerKeyUsed(key, target == CfgKeyPanel))
             {
                 PanelNotice.Show(InspectionLocale.Text("此按键已被Shift工具箱使用，请选择其他按键。", "This key is used by Shift Toolbox. Choose another key."), true);
@@ -141,8 +150,8 @@ namespace ProbablyStolenTools
             }
             if (clash != null)
             {
-                clash.Config.Value = previous;
-                LogSource?.LogInfo($"[Keys] {clash.Label} swapped to {KeyName(previous)}");
+                clash.Config.Value = previous == saveKey ? KeyCode.None : previous;
+                LogSource?.LogInfo($"[Keys] {clash.Label} swapped to {KeyName(clash.Config.Value)}");
             }
             target.Value = key;
             Instance.Config.Save();
@@ -167,16 +176,25 @@ namespace ProbablyStolenTools
         }
         internal static void ResetHotkeys()
         {
+            if (!TryReadSaveKeyForSettings(out var saveKey)) return;
             bool conflict = false;
             foreach (var binding in Hotkeys)
             {
-                bool used = ToolboxBridge.PeerKeyUsed(binding.Default, binding.Config == CfgKeyPanel);
+                bool used = binding.Default != KeyCode.None && binding.Default == saveKey
+                    || ToolboxBridge.PeerKeyUsed(binding.Default, binding.Config == CfgKeyPanel);
                 binding.Config.Value = used ? KeyCode.None : binding.Default;
                 conflict |= used;
             }
             Instance.Config.Save();
             LogSource?.LogInfo("[Keys] all hotkeys reset to defaults");
-            if (conflict) PanelNotice.Show(InspectionLocale.Text("被Shift工具箱占用的默认按键已留空，请手动选择其他按键。", "Default keys already used by Shift Toolbox were left unbound. Choose other keys."), true);
+            if (conflict) PanelNotice.Show(InspectionLocale.Text("与游戏存档或Shift工具箱冲突的默认按键已留空，请手动选择其他按键。", "Default keys used by game saving or Shift Toolbox were left unbound. Choose other keys."), true);
+        }
+
+        private static bool TryReadSaveKeyForSettings(out KeyCode key)
+        {
+            if (BetaSaveAndDecorations.TryGetSaveKey(out key)) return true;
+            PanelNotice.Show(InspectionLocale.Text("读取原版存档按键失败，请重启游戏后再试。", "Cannot read the game's save key. Restart the game and try again."), true);
+            return false;
         }
 
         internal static bool HotkeyInUse(KeyCode key, ConfigEntry<KeyCode> except)
@@ -235,6 +253,7 @@ namespace ProbablyStolenTools
             {
                 try { ModLogger.Log = new ModLog(Manifest); } catch { }
             }
+            BetaSaveAndDecorations.Initialize(Application.version);
             LogSource.LogInfo("QuickSL " + Version + " loaded on game " + Application.version);
             if (DevToolsPresent())
             {
@@ -303,7 +322,7 @@ namespace ProbablyStolenTools
             CfgKeyRewindConfirm = Config.Bind("Rewind", "KeyConfirmCheckpoint", KeyCode.Return, "Confirm the selected checkpoint.");
             CfgKeyDay = Config.Bind("Rewind", "KeyDayStart", KeyCode.F7,
                 "Rewind to the start of the current day.");
-            CfgKeyPrevDay = Config.Bind("Rewind", "KeyPreviousDay", KeyCode.F5,
+            CfgKeyPrevDay = Config.Bind("Rewind", "KeyPreviousDay", PreviousDayDefault,
                 "回到上一天 / back to previous day");
             CfgKeyQuickReload = Config.Bind("Rewind", "KeyQuickReload", KeyCode.None,
                 "Reload the active native save through the menu, discarding unsaved changes and memory checkpoints. Unbound by default.");
@@ -323,7 +342,7 @@ namespace ProbablyStolenTools
                 new HotkeyBinding("manual", "立即建立节点", CfgKeyManual, KeyCode.F9),
                 new HotkeyBinding("prev", "选择上一个节点", CfgKeyPrev, KeyCode.F6),
                 new HotkeyBinding("day", "回到本日开业前", CfgKeyDay, KeyCode.F7),
-                new HotkeyBinding("prevday", "回到上一天", CfgKeyPrevDay, KeyCode.F5),
+                new HotkeyBinding("prevday", "回到上一天", CfgKeyPrevDay, PreviousDayDefault),
                 new HotkeyBinding("reload", "快速重载存档", CfgKeyQuickReload, KeyCode.None),
                 new HotkeyBinding("reroll", "重掷随机数", CfgKeyReroll, KeyCode.None),
                 new HotkeyBinding("panel", "显示 / 隐藏面板", CfgKeyPanel, KeyCode.F8),
@@ -333,6 +352,7 @@ namespace ProbablyStolenTools
                 new HotkeyBinding("olderAlt", "选择较旧节点（备用）", CfgKeyOlderAlt, KeyCode.S),
                 new HotkeyBinding("confirmNode", "确认节点回溯", CfgKeyRewindConfirm, KeyCode.Return),
             };
+            _checkPreviousDayMigration = CfgKeyPrevDay.Value == KeyCode.F5 && BetaSaveAndDecorations.Available;
 
             CfgRestoreMode = Config.Bind("Rewind", "RestoreMode", "menu",
                 "How to apply a checkpoint: menu | auto | loadgame | scene. 'menu' (default) writes the slot, returns to the main menu and auto-loads it - the only path proven to work in this build.");
@@ -370,9 +390,9 @@ namespace ProbablyStolenTools
             CfgWholeDayMemory = Config.Bind("Rewind", "WholeDayUseMemory", true,
                 "Prefer memory morning anchors for whole-day rewind when automatic capture is enabled. Off uses disk saves; individual memory nodes remain available.");
             CfgAutoCheckpoints = Config.Bind("CustomerCheckpoint", "AutoCapture", true,
-                "Automatically capture morning, customer, closed-shop and return checkpoints (default on). Manual capture remains available when disabled; F5/F7 use file reloads. Native save backup copies remain available for previous-day reloads.");
+                "Automatically capture morning, customer, closed-shop and return checkpoints (default on). With this disabled, whole-day rewinds use file reloads. Manual capture and native backups remain available.");
             CfgKeepPreviousDay = Config.Bind("CustomerCheckpoint", "KeepPreviousDay", true,
-                "Keep yesterday's checkpoints across normal sleep. F5/F7 prefer morning memory anchors to preserve history; scene changes and actual file reloads still expire object graphs.");
+                "Keep yesterday's checkpoints across normal sleep. Whole-day rewinds prefer morning memory anchors; scene changes and file reloads still expire object graphs.");
             CfgPanelX = Config.Bind("Panel", "X", 16f, "Panel left position in reference canvas units.");
             CfgPanelY = Config.Bind("Panel", "Y", 16f, "Panel top position in reference canvas units.");
             CfgPanelWidth = Config.Bind("Panel", "Width", 480f, "Panel width in reference canvas units.");
@@ -429,9 +449,34 @@ namespace ProbablyStolenTools
             try
             {
                 if (CheckpointPanel.SuppressHotkeys || ToolboxBridge.PeerCapturing || entry.Value == KeyCode.None) return false;
-                return Input.GetKeyDown(entry.Value);
+                var key = entry.Value;
+                if (!Input.GetKeyDown(key) || !BetaSaveAndDecorations.TryGetSaveKey(out var saveKey)) return false;
+                if (key == saveKey)
+                {
+                    if (entry == CfgKeyPrevDay) MigratePreviousDayKey(saveKey);
+                    return false;
+                }
+                // The peer may load after our settings. Check the live binding before acting.
+                if (entry != CfgKeyPrevDay || !ToolboxBridge.PeerKeyUsed(key)) return true;
+                PanelNotice.Show(InspectionLocale.Text("上一天回溯的按键已被 Shift 工具箱使用，请重新绑定。", "Shift Toolbox uses the previous-day rewind key. Choose another key."), true);
+                return false;
             }
             catch { return false; }
+        }
+
+        internal static void CheckPreviousDayMigration()
+        {
+            if (!_checkPreviousDayMigration) return;
+            _checkPreviousDayMigration = false;
+            if (BetaSaveAndDecorations.TryGetSaveKey(out var saveKey)) MigratePreviousDayKey(saveKey);
+        }
+
+        private static void MigratePreviousDayKey(KeyCode saveKey)
+        {
+            if (CfgKeyPrevDay.Value != KeyCode.F5 || saveKey != KeyCode.F5) return;
+            CfgKeyPrevDay.Value = HotkeyInUse(PreviousDayDefault, CfgKeyPrevDay)
+                || ToolboxBridge.PeerKeyUsed(PreviousDayDefault) ? KeyCode.None : PreviousDayDefault;
+            LogSource.LogInfo($"[Keys] Moved previous-day rewind off the game's save key: {KeyName(CfgKeyPrevDay.Value)}");
         }
 
         /// <summary>

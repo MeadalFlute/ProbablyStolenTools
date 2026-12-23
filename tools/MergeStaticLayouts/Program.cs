@@ -6,6 +6,11 @@ using MA = Mono.Cecil.MethodAttributes;
 using TA = Mono.Cecil.TypeAttributes;
 
 // Offline only: the resulting helper contains ordinary static IL, never a loader.
+if (args.Length == 3 && args[0] == "--exclude-protected")
+{
+    FilterArchivedProfile(args[1], args[2]);
+    return;
+}
 if (args.Length == 3 && args[0] == "--verify-profile")
 {
     VerifyProfile(args[1], args[2]);
@@ -242,6 +247,98 @@ static string TypeKey(TypeReference type) => type switch
     GenericInstanceType g => TypeKey(g.ElementType) + "<" + string.Join(",", g.GenericArguments.Select(TypeKey)) + ">",
     _ => type.Scope + ":" + type.FullName
 };
+
+// When Steam no longer has a build installed, retain its exact archived
+// layout while deleting the registrations and field factories for newly
+// protected owners. Input must be a single unmerged generator profile.
+static void FilterArchivedProfile(string input, string output)
+{
+    input = Path.GetFullPath(input);
+    output = Path.GetFullPath(output);
+    if (File.Exists(output)) throw new IOException("Use a fresh output path.");
+    using var profile = ModuleDefinition.ReadModule(input);
+    var registry = profile.GetType("ProbablyStolenTools.Generated.SnapshotLayouts")
+        ?? throw new InvalidDataException("Missing layout registry.");
+    var known = registry.Methods.Single(m => m.Name == "KnownTypes");
+    var factories = registry.Methods.Single(m => m.Name == "KnownFactories");
+    var version = registry.Methods.Single(m => m.Name == "ExpectedModules");
+    var typeRows = Read(known, 5);
+    var factoryRows = Read(factories, 6);
+    if (typeRows.Length != factoryRows.Length || registry.Methods.Any(m =>
+        !m.Name.StartsWith("Fields", StringComparison.Ordinal) && m != known && m != factories && m != version))
+        throw new InvalidDataException("Expected an unmerged generator profile.");
+
+    static bool Excluded(TypeReference t)
+    {
+        while (t.DeclaringType != null) t = t.DeclaringType;
+        return t.Scope.Name == "Assembly-CSharp" && ProbablyStolenTools.SnapshotTraversalBoundary.IsExcludedGameOwner(t.Name);
+    }
+
+    var types = typeRows.Select(row => (TypeReference)row[2].Operand).ToArray();
+    var removed = types.Select((type, index) => (type, index)).Where(row => Excluded(row.type)).ToArray();
+    if (removed.Length == 0) throw new InvalidDataException("No excluded registrations found.");
+    var indices = Enumerable.Range(0, types.Length).Where(i => !Excluded(types[i])).ToArray();
+    var keptFactories = indices.Select(i => (MethodDefinition)factoryRows[i][2].Operand).ToHashSet();
+    if (keptFactories.SelectMany(m => m.Body.Instructions).Any(i => i.Operand is TypeReference t && Excluded(t)))
+        throw new InvalidDataException("A retained field factory depends on an excluded type.");
+    var expected = indices.Select(i => TypeKey(types[i]) + ":" + Key((MethodDefinition)factoryRows[i][2].Operand)).ToArray();
+    var versionKey = Key(version);
+    Rewrite(known, typeRows);
+    Rewrite(factories, factoryRows);
+    foreach (var method in registry.Methods.Where(m => m.Name.StartsWith("Fields", StringComparison.Ordinal)
+        && !keptFactories.Contains(m)).ToArray()) registry.Methods.Remove(method);
+
+    byte[] digest = SHA256.HashData(Encoding.UTF8.GetBytes("filtered-layout-v1\n"
+        + Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(input))) + "\n"
+        + string.Join("\n", removed.Select(row => TypeKey(row.type)))));
+    profile.Mvid = new Guid(digest.Take(16).ToArray());
+    Directory.CreateDirectory(Path.GetDirectoryName(output));
+    using var stream = new MemoryStream();
+    profile.Write(stream, new WriterParameters { Timestamp = 0 });
+    stream.Position = 0;
+    using var filtered = ModuleDefinition.ReadModule(stream);
+    var result = filtered.GetType(registry.FullName);
+    var actualTypes = Read(result.Methods.Single(m => m.Name == known.Name), 5);
+    var actualFactories = Read(result.Methods.Single(m => m.Name == factories.Name), 6);
+    var actual = actualTypes.Zip(actualFactories, (t, f) =>
+        TypeKey((TypeReference)t[2].Operand) + ":" + Key((MethodDefinition)f[2].Operand));
+    if (actualTypes.Length != expected.Length || actualFactories.Length != expected.Length
+        || !expected.SequenceEqual(actual) || Key(result.Methods.Single(m => m.Name == version.Name)) != versionKey)
+        throw new InvalidDataException("Filtered layout changed a retained registration or fingerprint.");
+    using (var file = new FileStream(output, FileMode.CreateNew)) stream.WriteTo(file);
+    Console.WriteLine($"Filtered archived profile: types={expected.Length}, removed={removed.Length}, bytes={stream.Length}");
+
+    static Instruction[][] Read(MethodDefinition method, int width)
+    {
+        var il = method.Body.Instructions;
+        if (il.Count < 3 || il[0].OpCode != OpCodes.Ldc_I4 || il[1].OpCode != OpCodes.Newarr
+            || il[^1].OpCode != OpCodes.Ret || il.Count != 3 + width * (int)il[0].Operand)
+            throw new InvalidDataException("Unexpected generated array: " + method.Name);
+        var rows = il.Skip(2).Take(il.Count - 3).Chunk(width).ToArray();
+        for (int i = 0; i < rows.Length; i++)
+            if (rows[i][0].OpCode != OpCodes.Dup || rows[i][1].OpCode != OpCodes.Ldc_I4
+                || (int)rows[i][1].Operand != i || rows[i][2].OpCode != OpCodes.Ldtoken
+                || rows[i][^1].OpCode != OpCodes.Stelem_Ref)
+                throw new InvalidDataException("Unexpected generated array row: " + method.Name);
+        return rows;
+    }
+
+    void Rewrite(MethodDefinition method, Instruction[][] rows)
+    {
+        var il = method.Body.Instructions;
+        var array = il[1];
+        il.Clear();
+        il.Add(Instruction.Create(OpCodes.Ldc_I4, indices.Length));
+        il.Add(array);
+        for (int i = 0; i < indices.Length; i++)
+        {
+            var row = rows[indices[i]];
+            row[1].Operand = i;
+            foreach (var instruction in row) il.Add(instruction);
+        }
+        il.Add(Instruction.Create(OpCodes.Ret));
+    }
+}
 
 static void VerifyProfile(string mergedPath, string sourcePath)
 {

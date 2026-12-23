@@ -4,9 +4,9 @@ chcp 65001 >nul
 title QuickSL - refresh static layout
 
 rem Double-click this when the game updates and QuickSL stops building
-rem checkpoints. It regenerates the static layout for the installed build,
-rem bumps the version, runs the tests, packages and deploys. It never pushes
-rem or publishes; that stays a manual step.
+rem checkpoints. It previews a branch-aware static layout refresh.
+rem Use -Apply to update the repository archive and manifests.
+rem It does not install, commit or publish anything.
 rem
 rem The logic lives in the repository; this file only launches it.
 
@@ -22,22 +22,12 @@ if not exist "%REPO%\scripts\Refresh-GameVersion.ps1" (
     exit /b 1
 )
 
-tasklist /fi "imagename eq Probably Stolen.exe" 2>nul | find /i "Probably Stolen.exe" >nul
-if not errorlevel 1 (
-    echo.
-    echo Close Probably Stolen first. Deploying replaces the DLLs in Mods,
-    echo and the game holds them open while it runs.
-    echo.
-    pause
-    exit /b 1
-)
-
 echo.
 echo Rebuilding the QuickSL static layout for the installed game build.
 echo   repo:   %REPO%
 echo   report: %REPO%\out\refresh-^<timestamp^>\report.md
 echo.
-echo Extra options go straight through, for example:  -DryRun  or  -NoPackage
+echo Extra options go straight through, for example:  -Apply  or  -Track Stable
 echo.
 
 call "%REPO%\scripts\Refresh-GameVersion.cmd" %*
@@ -45,7 +35,7 @@ set "CODE=%ERRORLEVEL%"
 
 echo.
 if "%CODE%"=="0" (
-    echo Finished. The installed mod matches the current game build.
+    echo Finished. Check the report. No installed files were changed.
 ) else (
     echo Stopped with exit code %CODE%. Read the messages above.
 )

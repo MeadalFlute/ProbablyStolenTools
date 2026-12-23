@@ -1,6 +1,18 @@
 # Probably Stolen Tools — 交接文档
 
-## 当前工作区（2026-12-08）
+## 当前工作区（2026-12-22）
+
+- 2026-12-24 **正式版与 Beta 已统一为 `1.0.2.2`**（Steam public 与 open_beta 均为 build `27617545`，MVID `9a0cb393-3abf-4db7-8770-234a4933cd52`，SHA-256 `EF911B18…`）。静态表 `release/layouts/1.0.2.2/`（3151 类型 / 8859 字段 / 718,848 字节 / `70272B0B…`）已生成，`release/manifest.xml`、`release/beta/manifest.xml`、`release/universal/manifest.xml` 均声明 `1.0.2.2`（通用清单不再包含旧正式版 `1.0.1.5`，归档仍保留）；`BetaSaveAndDecorations` 的版本门同步为 `1.0.2.2`。相对 1.0.2.1 只有 `PlayerStore.shownNightLogs` 与 `StartOfDayUIManager.unsizedLogLines` 两个新字段及闭包类重编号，官方保护类型仍 20 项；`Refresh-GameVersion.ps1` 无需改动。
+- 2026-12-22 **1.1.3 候选**的正式版专用适配绑定失败时只停用该项；旧 F5 与原版存档冲突时迁移，快捷键另检查工具箱实时占用。联合复核回执见 `../Signboard/2026-12-22-quicksl-shift-toolbox-public-101-rev5-review-followup.md`。
+- 2026-12-22 **1.1.3 已部署本机 Beta**：旧通用本机包 `out/quicksl-1.1.3-local-beta-universal/`；凭据 `out/full-release-deploy-20261222-164509/deployment.json`。主 DLL `387D542B…`、旧双表 `F5EAA9F8…`，196 个现有存档目录文件通过哈希校验。未启动游戏、未推送；该包针对旧 Beta 1.0.2.1，已被 1.0.2.2 本机部署替换。
+- 2026-12-24 **1.1.3 已部署本机 1.0.2.2**：本机包 `out/quicksl-1.1.3-local-1.0.2.2/`（单表、通用清单只声明 1.0.2.2）；凭据 `out/full-release-deploy-20261224-004022/deployment.json`。主 DLL `ED1BB80E…`、静态表 `70272B0B…`，196 个存档文件与 121 个 Mods 文件校验不变、设置未导入、游戏未启动，`InGameValidated=false`。
+
+### 修改完成后的交付
+
+1. 按当前 Steam 分支构建，跑受影响的回归、原版扫描和静态表验证。联调传实际待装的对端 DLL，不以旧测试日志代替本轮结果。
+2. 游戏关闭后用 `scripts/Deploy-FullRelease.ps1` 部署已扫描的包，核对安装、存档与回滚备份，并记下版本、分支、哈希和部署凭据。部署到本机不等于启动游戏、实机通过或公开发布。
+3. 验证安装后清掉本次临时文件、失败/被替代的演练包和 `out/` 中的过期版本包。只清理经核对的生成物；保留当前包、相关日志、可回滚备份和独有的存档/玩家配置，不因 `.es3` 重复就删除包含未核实设置的整体备份。2026-12-22 清单在 `../out/cleanup-20261222-quicksl-toolbox.json`。
+4. 在 Signboard 交付可逐项勾选的实机清单，区分离线已经通过和等待玩家确认的内容。当前 [本机验收清单](../Signboard/2026-12-22-quicksl-shift-toolbox-local-acceptance.md) 覆盖：加载和共享面板、F5/F10 迁移及原版/工具箱改键冲突、存档期间的门控、海报/装饰与两处库存回溯后再存档重载、上一天和营业/闭店回溯、正式版冒烟。
 
 以 `D:\Program\GameProject\ProbablyStolen\ProbablyStolenMod` 为 QuickSL 仓库根目录。Git、构建和测试从本目录运行；开发线是 `main` 的 QuickSL 拆分线（本地 1.0.11，起自 1.0.0），`Full` 保留 0.9.10 完整版。下文较早的部署、候选、路径和验收数字仅作历史记录。
 
@@ -233,12 +245,12 @@ dotnet run -c Release --project tests\ReleaseCompatibility\ReleaseCompatibility.
 - 每轮实际改动 Mod 后，末位加 1，再构建、运行适用测试并部署到本机；在 `../Signboard/` 准备代码审查说明，记录复现、改动边界、验证结果、部署哈希及实机待验项。纯文档整理、复核与重跑测试不单独升版。
 - 本机部署与正式发布分别记录；发工坊时升中间位、末位归零，并同步 GitHub Release。推送前重新构建、测试、部署并正常 `push`（不 force）。
 - 推送使用用户临时 token，不写入文件、日志或命令历史。
-- `release/manifest.xml` 只声明稳定游戏 0.46D；`release/beta/manifest.xml` 只声明 beta 1.0.1.4；`release/universal/manifest.xml` 声明两版。三个 ModVersion 必须与 Plugin.Version 一起更新。不能仅改 manifest 宣称新版本兼容。
-- 用干净源码执行 `scripts/Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/beta/manifest.xml` 构建 beta 包。通用包改用 universal manifest 并传 `-AdditionalLayoutPaths "<另一版原始helper>"`；离线合并和逐版本等价验证后，扫描实际合并产物。每包 Mod 目录仍仅主 DLL、一个 helper、manifest、preview（`Deploy-FullRelease.ps1` 按恰好四个文件校验），压缩包根目录另附 `LICENSE`；正式包和工具包均拒绝 dirty 源码，保留源码提交/哈希/包体记录。`Deploy-FullRelease.ps1 -GameDir ... -PackageDirectory "<包目录>"` 验证当前分支 profile/扫描后部署。不能以 beta 通过代替两版实机验收。
-- **游戏更新后刷新静态表用一条命令**：`scripts\Refresh-GameVersion.ps1`（需要干净工作树），或直接双击游戏目录下的 `QuickSL-刷新静态表.cmd`（等价，另加了"游戏是否在运行"的检查）。启动器副本存在 `scripts\QuickSL-刷新静态表.cmd`（内容纯 ASCII，无编码风险），丢了拷回游戏目录即可；仓库路径写在 `REPO` 变量里，搬仓库后要改。它从已安装游戏读 MVID 和 `Application.version`，与 `release/layouts/<版本>/profile.json` 比对；版本未变直接退出，变了就生成新表、与上一版逐类型逐字段比对、升版、改三份 manifest 与简报/工坊/发布说明里的版本串、跑 CheckpointTests、提交、打包、部署，**到部署为止，不推送不打标签不发布**。`-NoPackage` 只跑到提交，`-NoDeploy` 只出包，`-DryRun` 只生成加报告，`-SkipTests` 跳过单测，`-GameVersion`/`-Version` 覆盖自动识别。每次运行把中文报告写到 `out/refresh-<时间>/report.md`。
-- **静态表按游戏版本归档在 `release/layouts/`**，每份带 `profile.json` 记录 MVID、SHA-256、字节数、能否再生成以及怎么再生成。`0.46D` 那份可以靠 Steam 切回 `open_beta` 之外的分支重新生成，但切分支要整包重下、耗时且依赖网络，归档的意义是不让通用包依赖那次切换。`out/` 被 gitignore，别把它当备份。`.gitignore` 里有一条 `!release/layouts/**/*.dll` 专门放行这些表。
+- `release/manifest.xml` 声明当前正式版；`release/beta/manifest.xml` 声明当前精确 Beta 版本；`release/universal/manifest.xml` 使用两条分支的版本并集。三个 ModVersion 必须与 Plugin.Version 一起更新。兼容性仍须验证。
+- 用干净源码执行 `pwsh -File scripts/Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/universal/manifest.xml` 打通用包。对外发布统一用 Steam `public` 作为编译输入，Beta 输入用于验证候选。打包器从清单自动选归档、验证哈希和静态表可复现性，按版本固定合并顺序后扫描实际包，并记录编译输入版本和 MVID。单分支包传对应 manifest。Mod 目录只有主 DLL、一个 helper、manifest、preview；压缩包根目录另附 `LICENSE`。测试过另一分支的归档结构不等同在那条分支运行过。
+- 游戏更新后运行 `pwsh -File scripts/Refresh-GameVersion.ps1 -GameDir "<游戏目录>"`，或用 `scripts\QuickSL-刷新静态表.cmd`。默认预览，`-Apply` 才写归档和清单。它读取 Steam 分支和已安装程序集的指纹，比较同一分支上一份表；报告与字段差异在 `out/refresh-<时间>/`。复制安装需要 `-Track Stable` 或 `-Track Beta`。相同版本号但 MVID 改变时默认停止，确认替换后可用 `-ReplaceSameVersion`；两条分支共享版本号但指纹不同仍拒绝。同步不升 Mod 版本、不提交、不部署、不发布。
+- 静态表按游戏版本归档在 `release/layouts/`，`profile.json` 记录 MVID、SHA-256、字节数和来源。`0.46D` 是旧归档，不在当前通用清单中。`out/` 被 gitignore，勿作长期备份。
 - **`tools/LayoutDiff`** 判断两次游戏更新之间到底动了什么：按类型逐字段比对两张表，把编译器生成的闭包类（简单名以 `<` 开头）与真实游戏类型分开，输出 `Inert` 或 `Review`。闭包类重新编号是 beta 更新的常态，真实类型变化才需要人看。
-- 运行时生成静态表这条路**已经封死**，不要再试：`dynamic-code`（`Reflection.Emit`、`DynamicMethod`、`TypeBuilder`、`Assembly.Load`、`Expression.Compile`）与 `reflection-external`（运行时拼出的类型或成员名）自 2026-12-10 起一律拒绝，1.0.1.4 的 `ModScanner.REFUSE_UNSCANNABLE_CAPABILITIES` 已为 1。本地 `dev.txt` 开发者模式仍会加载，但只对本机有效，不能用于发布。`<VersionBuilds>`/`<MinGameVersion>` 是官方给"一次上传带多个构建"的正解，但**本次更新之前的游戏会拒绝带第二个构建的清单**，只要 0.46D 还在 `<GameVersions>` 里就不能用。
+- 当前加载器拒绝运行时代码生成和全图反射。官方 `<VersionBuilds>` / `<MinGameVersion>` 可以在 101 起的游戏中分发多个构建，但每个构建仍需要匹配的布局。减轻维护优先做外部生成、扫描与打包自动化；无表路线需要专用快照能力或缩小回溯范围。
 
 ---
 

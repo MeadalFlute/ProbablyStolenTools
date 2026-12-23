@@ -1,0 +1,12 @@
+{
+  "GameVersion": "1.0.2.1",
+  "GameAssemblyMvid": "e6c1612a-2712-4685-98e7-82bc2a31caa6",
+  "GameAssemblySha256": "D2EDBCC0DF02963D34A386F29CA79AF0EF44A0D5038A12A1E9E4026F223D7089",
+  "Sha256": "B8CE22B9E5A2E5C6A9039F095799FD0E9D9DEE24F326B3FE92309F2E65880DE7",
+  "Bytes": 718336,
+  "Types": 3150,
+  "Fields": 8857,
+  "Regenerable": true,
+  "Source": "Generated 2026-12-22 from Steam open_beta build 27556790 with the 1.0.2 protected-owner boundary.",
+  "DoNotRegenerate": false
+}

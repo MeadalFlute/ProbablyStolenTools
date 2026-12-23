@@ -26,7 +26,7 @@
 
 | 默认按键 | 作用 |
 |---|---|
-| F5 | 回到上一天开业前 |
+| F10 | 回到上一天开业前（新版游戏用 F5 存档） |
 | F6 | 选择上一个节点；↑/W、↓/S 切换，Enter 确认 |
 | F7 | 回到本日开业前 |
 | F8 | 显示或隐藏面板 |
@@ -64,11 +64,17 @@ dotnet run --project tests\OptionalModCompatibilityTests -c Release
 .\scripts\Test-SplitMono.ps1 -GameDir "<游戏目录>" -ToolboxDll "<ShiftToolbox.dll>"
 ```
 
-正式包必须从未修改的源码构建，并合并两个游戏版本的布局表：
+游戏更新后，先预览，再按需应用。同步脚本会识别 Steam 分支，只更新对应的归档和清单；字段差异报告在 `out/refresh-*/`。
 
 ```powershell
-.\scripts\Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/universal/manifest.xml `
-  -AdditionalLayoutPaths "<稳定版布局helper>" -OutputRoot "<输出目录>"
+pwsh -File scripts/Refresh-GameVersion.ps1 -GameDir "<游戏目录>"
+pwsh -File scripts/Refresh-GameVersion.ps1 -GameDir "<游戏目录>" -Apply
+```
+
+正式包必须从干净提交构建，发布统一使用正式版游戏作为编译输入。Beta 安装也可用于验证候选。通用打包按清单自动读取归档静态表：
+
+```powershell
+pwsh -File scripts/Package-FullRelease.ps1 -GameDir "<游戏目录>" -ManifestPath release/universal/manifest.xml -OutputRoot "<输出目录>"
 .\scripts\Deploy-FullRelease.ps1 -GameDir "<游戏目录>" -PackageDirectory "<输出目录>\ProbablyStolenTools"
 ```
 

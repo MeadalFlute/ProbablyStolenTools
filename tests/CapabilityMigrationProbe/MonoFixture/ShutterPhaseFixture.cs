@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.Serialization;
 
@@ -61,6 +63,37 @@ public static partial class OfflineMonoFixture
         Restore(loadedClosed, loadedClosedLock, "CLOSED", 0, 0);
         Restore(closed, closedLock, "CLOSED", 0, 1);
         Restore(morning, morningLock, "MORNING", 1, 0);
+
+        if (game.GetType("AutosaveHelper")?.GetMethod("BeginManualSave", All) != null)
+        {
+            FieldInfo Field(string name) => playerType.GetField(name, All)
+                ?? throw new MissingFieldException(playerType.FullName, name);
+            var poster = Field("storePosterId");
+            var decoration = Field("storeDecorationActive");
+            var decorations = new List<string> { "door=old" };
+            poster.SetValue(store, "poster_old");
+            decoration.SetValue(store, decorations);
+            using var beforeSave = (IDisposable)Capture("MORNING", 0, 100);
+            poster.SetValue(store, "poster_new");
+            decorations[0] = "door=new";
+            var nativeSaveValues = new (string Field, object Value)[]
+            {
+                ("autosaveInProgress", true), ("loadingSave", true),
+                ("loadedEarlierDay", true), ("lastSaveWritten", true), ("savedByAutosave", true),
+                ("frontInvJSON", "new front serialization"),
+                ("storePosterItemInvJSON", "new poster serialization"),
+            };
+            foreach (var (name, value) in nativeSaveValues) Field(name).SetValue(store, value);
+            graphType.GetMethod("Restore", All).Invoke(beforeSave, null);
+            if (!Equals(poster.GetValue(store), "poster_old")
+                || !ReferenceEquals(decoration.GetValue(store), decorations)
+                || !decorations.SequenceEqual(new[] { "door=old" }))
+                throw new Exception("The rewind did not restore the poster and decoration model.");
+            foreach (var (name, value) in nativeSaveValues)
+                if (!Equals(Field(name).GetValue(store), value))
+                    throw new Exception("The rewind overwrote native save state: " + name);
+            Console.WriteLine("PASS actual game Mono: poster and decoration data rewind, native save flags and caches stay live.");
+        }
 
         // The retained targets are applied directly from MORNING, with no native opening callback.
         foreach (var later in new[] { (open, openLock, "OPEN", 0, 130), (closed, closedLock, "CLOSED", 1, 150) })

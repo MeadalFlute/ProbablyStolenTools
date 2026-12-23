@@ -26,7 +26,7 @@ Do not mix an old 0.9.x package that still bundles the utilities with the new sp
 
 | Default | Action |
 |---|---|
-| F5 | Back to the previous day's opening |
+| F10 | Back to the previous day's opening (the newer game uses F5 to save) |
 | F6 | Select a checkpoint; ↑/W, ↓/S to move, Enter to confirm |
 | F7 | Back to today's opening |
 | F8 | Show or hide the panel |
@@ -64,11 +64,17 @@ dotnet run --project tests\OptionalModCompatibilityTests -c Release
 .\scripts\Test-SplitMono.ps1 -GameDir "<game folder>" -ToolboxDll "<ShiftToolbox.dll>"
 ```
 
-Release packages must come from unmodified source and merge both game-version layout tables:
+After a game update, preview the layout changes before applying them. The sync script detects the Steam branch and updates its archive and manifest entries. See `out/refresh-*/` for the field diff.
 
 ```powershell
-.\scripts\Package-FullRelease.ps1 -GameDir "<game folder>" -ManifestPath release/universal/manifest.xml `
-  -AdditionalLayoutPaths "<stable layout helper>" -OutputRoot "<output folder>"
+pwsh -File scripts/Refresh-GameVersion.ps1 -GameDir "<game folder>"
+pwsh -File scripts/Refresh-GameVersion.ps1 -GameDir "<game folder>" -Apply
+```
+
+Create release packages from a clean commit using the public Steam build as the compiler input. You can also use Beta to validate a candidate. The universal packager reads the archived layouts named in the manifest:
+
+```powershell
+pwsh -File scripts/Package-FullRelease.ps1 -GameDir "<game folder>" -ManifestPath release/universal/manifest.xml -OutputRoot "<output folder>"
 .\scripts\Deploy-FullRelease.ps1 -GameDir "<game folder>" -PackageDirectory "<output folder>\ProbablyStolenTools"
 ```
 
